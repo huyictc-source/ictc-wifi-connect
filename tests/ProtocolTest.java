@@ -18,7 +18,7 @@ public final class ProtocolTest {
   var c=Protocol.read(new ByteArrayInputStream(golden));check(c.ssid.equals("ICTC Test")&&c.password.equals("12345&<>!?"));
   byte[] unicode=packet("Đất Thủ","abcdefgh");c=Protocol.read(new ByteArrayInputStream(unicode));check(c.ssid.equals("Đất Thủ")&&c.password.equals("abcdefgh"));
   check(Protocol.wifiQr("ICTC Test","12345&<>!?").equals("WIFI:T:WPA;S:ICTC Test;P:12345&<>!?;;"));
-  check(Protocol.wifiQr("a\\b;c\"d",",e:f").equals("WIFI:T:WPA;S:a\\\\b\\;c\\\"d;P:\\,e\\:f;;"));
+  check(Protocol.wifiQr("a\\b;c\"d",",e:f;x\\1z").equals("WIFI:T:WPA;S:a\\\\b\\;c\\\"d;P:\\,e\\:f\\;x\\\\1z;;"));
   try{Protocol.wifiQr("","abcdefgh");throw new AssertionError("Should reject");}catch(IllegalArgumentException expected){passed++;}
   try{Protocol.wifiQr("a","1234567");throw new AssertionError("Should reject");}catch(IllegalArgumentException expected){passed++;}
   byte[] frame=Protocol.encode("ICTC Test","12345&<>!?");

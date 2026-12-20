@@ -4,7 +4,7 @@ void Check(bool v){if(!v)throw new Exception("Test failed");tests++;}
 void Reject(string s,string p){try{Protocol.Encode(s,p);throw new Exception("Expected invalid");}catch(ArgumentException){tests++;}}
 Check(Convert.ToHexString(Protocol.Encode("ICTC Test","12345&<>!?"))=="494357430101090A4943544320546573743132333435263C3E213F");
 Check(Protocol.WifiQrPayload("ICTC Test","12345&<>!?")=="WIFI:T:WPA;S:ICTC Test;P:12345&<>!?;;");
-Check(Protocol.WifiQrPayload("a\\b;c\"d",",e:f")=="WIFI:T:WPA;S:a\\\\b\\;c\\\"d;P:\\,e\\:f;;");
+Check(Protocol.WifiQrPayload("a\\b;c\"d",",e:f;x\\1z")=="WIFI:T:WPA;S:a\\\\b\\;c\\\"d;P:\\,e\\:f\\;x\\\\1z;;");
 Check(Protocol.Encode("Đất Thủ","abcdefgh")[6]==12);
 Check(Protocol.Encode(new string('a',32),new string('x',63)).Length==103);
 var round=Protocol.Decode(Protocol.Encode("Đất Thủ","abcdefgh"));Check(round.Ssid=="Đất Thủ"&&round.Pass=="abcdefgh");
