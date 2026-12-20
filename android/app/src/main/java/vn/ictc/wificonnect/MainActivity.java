@@ -1,5 +1,6 @@
 package vn.ictc.wificonnect;
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.bluetooth.*;
 import android.content.*;
@@ -90,6 +91,7 @@ public final class MainActivity extends Activity {
   reload();
  }
  @Override public void onRequestPermissionsResult(int r,String[] p,int[] grant){super.onRequestPermissionsResult(r,p,grant);if(r==10){if(hasBluetooth())reload();else status.setText("Cần quyền Thiết bị ở gần để nhận qua Bluetooth.");}}
+ @SuppressLint("MissingPermission")
  void reload(){
   if(picker==null||!hasBluetooth())return;
   try{
@@ -184,6 +186,7 @@ public final class MainActivity extends Activity {
    qrView.setImageDrawable(null);qrView.setVisibility(View.GONE);
   }
  }
+ @SuppressLint("MissingPermission")
  void sendReverse(){
   if(!hasBluetooth()){ensurePermission();return;}
   int pos=pcPicker==null?-1:pcPicker.getSelectedItemPosition();
@@ -216,6 +219,7 @@ public final class MainActivity extends Activity {
    runOnUiThread(()->{status.setText(finalMessage);inPass.setText("");});
   },"ICTC-Reverse").start();
  }
+ @SuppressLint("MissingPermission")
  void begin(){
   if(!hasBluetooth()){ensurePermission();return;}
   if(devices.isEmpty()||picker.getSelectedItemPosition()<0||picker.getSelectedItemPosition()>=devices.size()){status.setText("Hãy ghép nối và chọn máy tính.");return;}

@@ -1,5 +1,6 @@
 package vn.ictc.wificonnect;
 import android.app.*;
+import android.annotation.SuppressLint;
 import android.bluetooth.*;
 import android.content.*;
 import android.content.pm.ServiceInfo;
@@ -44,6 +45,7 @@ public final class ReceiverService extends Service {
   getSharedPreferences("receiver_state",MODE_PRIVATE).edit().putString("status",value).apply();
   if(running)getSystemService(NotificationManager.class).notify(41,notification(value));
  }
+ @SuppressLint("MissingPermission")
  private void listen(){
   try {
    BluetoothManager m=(BluetoothManager)getSystemService(BLUETOOTH_SERVICE);
