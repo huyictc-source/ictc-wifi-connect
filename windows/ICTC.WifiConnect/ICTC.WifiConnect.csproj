@@ -7,9 +7,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>ICTC.WifiConnect</AssemblyName>
     <Version>0.2.1</Version>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="QRCoder" Version="1.4.3"/>
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\app.ico"/>
   </ItemGroup>
 </Project>

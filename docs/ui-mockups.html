@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>ICTC WiFi Connect Pro — 3 phương án UI</title>
+<style>
+ body{font-family:'Segoe UI',system-ui,sans-serif;margin:0;background:#eef2f6;color:#0d1b26}
+ h1{padding:24px 32px 0;font-size:22px}
+ .sub{padding:0 32px 12px;color:#5b6b7a;font-size:13px}
+ .opt{background:#fff;margin:18px 32px 30px;border-radius:14px;padding:22px 26px;box-shadow:0 2px 10px rgba(13,49,68,.08)}
+ .opt h2{margin:0 0 4px;font-size:17px}
+ .opt p{margin:0 0 14px;color:#5b6b7a;font-size:13px}
+ .row{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+ .win{width:560px;border-radius:10px;overflow:hidden;border:1px solid #cfd9e2}
+ .phone{width:210px;border-radius:16px;border:1px solid #cfd9e2;overflow:hidden}
+ .cap{font-size:11px;color:#7b8a98;margin-top:6px}
+ /* tokens per option */
+ .a header{background:#0d3144;color:#fff;padding:12px 16px}
+ .a aside{float:left;width:150px;background:#f4f8fb;height:270px;padding:10px}
+ .a aside div{padding:9px 10px;border-radius:8px;margin-bottom:6px;font-size:12px}
+ .a aside .sel{background:#0d3144;color:#fff}
+ .a main{overflow:hidden;padding:12px;height:270px}
+ .card{background:#fff;border:1px solid #dfe7ee;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:12px}
+ .a .btn{display:inline-block;background:#087f83;color:#fff;border-radius:8px;padding:6px 10px;margin-right:6px;font-size:11px}
+ .pill{float:right;background:#e6f4f4;color:#066a6d;border-radius:99px;padding:3px 8px;font-size:10px}
+ /* B dark navy */
+ .b .win,.b .phone{background:#0b1f2e;color:#e6eef4;border-color:#1d3949}
+ .b header{background:#071722;padding:12px 16px;color:#7fd6d2}
+ .b .cols{display:flex;height:270px}
+ .b .left{width:250px;border-right:1px solid #1d3949;padding:12px}
+ .b .right{flex:1;padding:12px}
+ .b .card{background:#10293a;border:1px solid #1d3949;color:#dbe7ef;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:12px}
+ .b .btn{display:inline-block;background:#087f83;color:#fff;border-radius:8px;padding:6px 10px;margin-right:6px;font-size:11px}
+ .b .phone .head{background:#071722;padding:10px}
+ .b .phone .body{padding:10px}
+ .b .tabs{display:flex;background:#071722;font-size:10px;text-align:center}
+ .b .tabs div{flex:1;padding:8px 2px;color:#8fb3bd}
+ .b .tabs .sel{color:#7fd6d2;border-top:2px solid #087f83}
+ /* C gradient segmented */
+ .c header{background:linear-gradient(120deg,#0d3144,#087f83);color:#fff;padding:14px 16px}
+ .c .seg{display:flex;gap:6px;padding:10px 12px;background:#f6fafc}
+ .c .seg div{flex:1;text-align:center;font-size:11px;padding:7px 4px;border-radius:99px;background:#fff;border:1px solid #d6e2ea}
+ .c .seg .sel{background:#0d3144;color:#fff;border-color:#0d3144}
+ .c main{padding:12px;height:250px}
+ .c .card{background:#fff;border:1px solid #e2ecf1;border-radius:16px;padding:11px 13px;margin-bottom:10px;font-size:12px}
+ .c .sig{display:inline-block;width:70px;height:8px;border-radius:99px;background:linear-gradient(90deg,#087f83 60%,#cfe5e6 60%)}
+ .c .btn{display:inline-block;background:#087f83;color:#fff;border-radius:99px;padding:6px 12px;margin-right:6px;font-size:11px}
+ .c .phone .head{background:linear-gradient(120deg,#0d3144,#087f83);color:#fff;padding:10px}
+</style>
+</head>
+<body>
+<h1>ICTC WiFi Connect Pro — ba phương án giao diện</h1>
+<p class="sub">Mỗi phương án có hai hình: cửa sổ Windows (trái) và màn hình Android (phải). Đây là bản phác để chọn hướng, mã thật sẽ theo đúng hướng được chọn.</p>
+
+<section class="opt a">
+ <h2>Phương án A — Sáng, thanh bên trái</h2>
+ <p>Giữ tông sáng hiện tại. Bỏ tab ngang, dùng thanh bên trái ba mục. Trạng thái hiện dạng viên nhãn. Android vẫn là cuộn thẻ, nút chính màu ngọc.</p>
+ <div class="row">
+  <div class="win">
+   <header><b>ICTC WIFI CONNECT PRO</b><span class="pill">Wi-Fi đang kết nối</span></header>
+   <div style="overflow:hidden">
+    <aside>
+     <div class="sel">Quản lý Wi-Fi</div>
+     <div>Chia sẻ Wi-Fi</div>
+     <div>Kiểm tra tốc độ</div>
+    </aside>
+    <main>
+     <div class="card"><b>Mạng quanh đây</b><br>Nhà_2.4G ········ 82% · WPA2 · Đang kết nối</div>
+     <div class="card"><b>Cấu hình đã lưu</b><br>Nhà_5G · ICTC-Demo</div>
+     <span class="btn">Làm mới</span><span class="btn">Ngắt kết nối</span>
+    </main>
+   </div>
+  </div>
+  <div class="phone a">
+   <div style="background:#0d3144;color:#fff;padding:10px;font-size:12px"><b>ICTC WIFI CONNECT</b></div>
+   <div style="padding:10px">
+    <div class="card" style="border-radius:12px"><b>Chế độ nhận</b><br>Đang chờ máy tính…</div>
+    <div class="card"><b>Tốc độ Wi-Fi</b><br>433 Mbps · Sóng -52 dBm (Tốt)</div>
+    <span class="btn">Bật nhận Wi-Fi</span>
+   </div>
+  </div>
+ </div>
+ <div class="cap">Windows: thanh bên trái; Android: thẻ sáng, nút ngọc.</div>
+</section>
+
+<section class="opt b">
+ <h2>Phương án B — Tối navy, hai cột</h2>
+ <p>Toàn nền xanh đậm, nhìn như công cụ kỹ thuật. Windows chia hai cột: danh sách bên trái, thao tác chia sẻ bên phải, thanh trạng thái luôn dưới đáy. Android có thanh tab dưới cùng ba mục.</p>
+ <div class="row">
+  <div class="win b">
+   <header><b>ICTC WIFI CONNECT PRO</b></header>
+   <div class="cols">
+    <div class="left">
+     <div class="card"><b>Mạng quanh đây</b><br>Nhà_5G · 86% · Đang kết nối</div>
+     <div class="card"><b>Cấu hình đã lưu</b><br>Nhà_2.4G · ICTC-Demo</div>
+    </div>
+    <div class="right">
+     <div class="card"><b>Chia sẻ Wi-Fi</b><br>SSID / Mật khẩu / QR</div>
+     <span class="btn">Kết nối và đồng bộ</span>
+     <div class="card" style="margin-top:10px"><b>Nhận từ điện thoại</b><br>Đang chờ…</div>
+    </div>
+   </div>
+   <div style="background:#071722;color:#4d6a78;padding:6px 12px;font-size:11px">Trạng thái: sẵn sàng</div>
+  </div>
+  <div class="phone b">
+   <div class="head" style="font-size:12px"><b>ICTC</b></div>
+   <div class="body">
+    <div class="card"><b>Chế độ nhận</b><br>Đang chờ máy tính…</div>
+    <div class="card"><b>Gửi Wi-Fi về Windows</b><br>SSID · Mật khẩu</div>
+   </div>
+   <div class="tabs"><div class="sel">Nhận</div><div>Gửi</div><div>Đo</div></div>
+  </div>
+ </div>
+ <div class="cap">Windows: hai cột + thanh trạng thái đáy; Android: tab dưới ba mục.</div>
+</section>
+
+<section class="opt c">
+ <h2>Phương án C — Nhẹ, đề-lam header, tab viên tròn</h2>
+ <p>Header chuyển sắc từ xanh đậm sang ngọc. Tab dạng viên tròn liền khối. Tín hiệu mạng vẽ bằng thanh sóng màu, không chỉ chữ. Nút chính hình viên tròn dài.</p>
+ <div class="row">
+  <div class="win c">
+   <header><b>ICTC WIFI CONNECT PRO</b><br><span style="font-size:11px;opacity:.8">Quản lý · Chia sẻ · Đo tốc độ</span></header>
+   <div class="seg"><div class="sel">Quản lý Wi-Fi</div><div>Chia sẻ Wi-Fi</div><div>Tốc độ</div></div>
+   <main>
+    <div class="card"><b>Nhà_5G</b> <span class="sig"></span><br>82% · WPA2 · Đang kết nối</div>
+    <div class="card"><b>Kiểm tra tốc độ</b><br>Link 433 Mbps · Ping TB 4 ms</div>
+    <span class="btn">Làm mới</span><span class="btn">Đo ngay</span>
+   </main>
+  </div>
+  <div class="phone c">
+   <div class="head" style="font-size:12px"><b>ICTC WIFI CONNECT</b></div>
+   <div style="padding:10px">
+    <div class="card"><b>Tốc độ Wi-Fi</b><br><span class="sig"></span> -52 dBm</div>
+    <div class="card"><b>Chia sẻ</b><br>QR / Bluetooth</div>
+    <span class="btn">Bật nhận Wi-Fi</span>
+   </div>
+  </div>
+ </div>
+ <div class="cap">Windows: header gradient + tab viên tròn; Android: cùng họa tiết.</div>
+</section>
+
+</body>
+</html>

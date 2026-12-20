@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Wi-Fi arcs + dot; phone motif omitted to stay legible inside the adaptive safe zone. -->
+    <path android:pathData="M44.1,48.1 A14,14 0 0 1 63.9,48.1"
+        android:strokeColor="#7FD6D2" android:strokeWidth="5" android:strokeLineCap="round" android:fillColor="#00000000"/>
+    <path android:pathData="M37.03,41.03 A24,24 0 0 1 70.97,41.03"
+        android:strokeColor="#7FD6D2" android:strokeWidth="6" android:strokeLineCap="round" android:fillColor="#00000000"/>
+    <path android:pathData="M29.96,33.96 A34,34 0 0 1 78.04,33.96"
+        android:strokeColor="#7FD6D2" android:strokeWidth="7" android:strokeLineCap="round" android:fillColor="#00000000"/>
+    <path android:pathData="M54,53 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0" android:fillColor="#FFFFFF"/>
+</vector>
