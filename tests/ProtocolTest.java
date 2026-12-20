@@ -23,7 +23,7 @@ public final class ProtocolTest {
   try{Protocol.wifiQr("a","1234567");throw new AssertionError("Should reject");}catch(IllegalArgumentException expected){passed++;}
   byte[] frame=Protocol.encode("ICTC Test","12345&<>!?");
   check(Arrays.equals(frame,golden));
-  check(Protocol.encode("Đất Thủ","abcdefgh").length==8+10+8);
+  check(Protocol.encode("Đất Thủ","abcdefgh").length==8+12+8);
   try{Protocol.encode("","abcdefgh");throw new AssertionError("Should reject");}catch(IllegalArgumentException expected){passed++;}
   try{Protocol.encode("a","1234567");throw new AssertionError("Should reject");}catch(IllegalArgumentException expected){passed++;}
   for(int st=0;st<4;st++)check(Protocol.readAck(new ByteArrayInputStream(new byte[]{73,67,87,67,1,(byte)st}))==st);

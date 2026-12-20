@@ -63,11 +63,22 @@ internal static class NativeWifi
         string name = ssid;
         var xml = new XElement(ns+"WLANProfile",
             new XElement(ns+"name",name),
-            new XElement(ns+"SSIDConfig",new XElement(ns+"SSID",new XElement(ns+"hex",Convert.ToHexString(Encoding.UTF8.GetBytes(ssid))),new XElement(ns+"name",ssid))),
-            new XElement(ns+"connectionType","ESS"),new XElement(ns+"connectionMode","auto"),
-            new XElement(ns+"MSM",new XElement(ns+"security",
-                new XElement(ns+"authEncryption",new XElement(ns+"authentication","WPA2PSK"),new XElement(ns+"encryption","AES"),new XElement(ns+"useOneX","false")),
-                new XElement(ns+"sharedKey",new XElement(ns+"keyType","passPhrase"),new XElement(ns+"protected","false"),new XElement(ns+"keyMaterial",pass))))
+            new XElement(ns+"SSIDConfig",
+                new XElement(ns+"SSID",
+                    new XElement(ns+"hex",Convert.ToHexString(Encoding.UTF8.GetBytes(ssid))),
+                    new XElement(ns+"name",ssid))),
+            new XElement(ns+"connectionType","ESS"),
+            new XElement(ns+"connectionMode","auto"),
+            new XElement(ns+"MSM",
+                new XElement(ns+"security",
+                    new XElement(ns+"authEncryption",
+                        new XElement(ns+"authentication","WPA2PSK"),
+                        new XElement(ns+"encryption","AES"),
+                        new XElement(ns+"useOneX","false")),
+                    new XElement(ns+"sharedKey",
+                        new XElement(ns+"keyType","passPhrase"),
+                        new XElement(ns+"protected","false"),
+                        new XElement(ns+"keyMaterial",pass)))))
             .ToString(SaveOptions.DisableFormatting);
         var (handle, adapter) = OpenAdapter();
         try {
