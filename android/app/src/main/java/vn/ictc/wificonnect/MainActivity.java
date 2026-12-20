@@ -30,14 +30,14 @@ public final class MainActivity extends Activity {
  GradientDrawable bg(int color,int radius){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));return g;}
  Button button(String label,int color){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextColor(Color.WHITE);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(color));b.setMinHeight(dp(48));return b;}
  void add(LinearLayout l,View v,int margin){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(margin);l.addView(v,p);}
- LinearLayout card(LinearLayout root){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(18),dp(18),dp(18),dp(18));c.setBackground(bg(Color.WHITE,14));add(root,c,14);return c;}
+ LinearLayout card(LinearLayout root){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setPadding(dp(18),dp(18),dp(18),dp(18));c.setBackground(bg(Color.WHITE,14));add(root,c,14);return c;}
  @Override public void onCreate(Bundle state){
   super.onCreate(state);prefs=getSharedPreferences("receiver_state",MODE_PRIVATE);
   ScrollView sc=new ScrollView(this);sc.setFillViewport(true);
-  LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(18),dp(20),dp(18),dp(20));root.setBackgroundColor(Color.rgb(242,246,250));
+  LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(20),dp(18),dp(20));root.setBackgroundColor(Color.rgb(242,246,250));
   sc.addView(root);setContentView(sc);
   sc.setOnApplyWindowInsetsListener((view,insets)->{android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars());view.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;});
-  LinearLayout hero=new LinearLayout(this);hero.setOrientation(1);hero.setPadding(dp(20),dp(22),dp(20),dp(22));hero.setBackground(bg(0xff0d3144,16));
+  LinearLayout hero=new LinearLayout(this);hero.setOrientation(LinearLayout.VERTICAL);hero.setPadding(dp(20),dp(22),dp(20),dp(22));hero.setBackground(bg(0xff0d3144,16));
   add(hero,text("ICTC WIFI CONNECT",24,Color.WHITE,true),6);
   add(hero,text("Nhận Wi-Fi từ máy tính đã ghép nối",15,0xffc4edee,false),0);add(root,hero,16);
   LinearLayout c=card(root);
