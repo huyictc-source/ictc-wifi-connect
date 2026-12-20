@@ -125,14 +125,11 @@ public final class MainActivity extends Activity {
     String quality=rssi>=-55?"Tốt":(rssi>=-67?"Khá":(rssi>=-80?"Trung bình":"Yếu"));
     text="Tốc độ kết nối: "+speedMbps+" Mbps · Sóng: "+rssi+" dBm ("+quality+")";
    }
-  }catch(SecurityException|RuntimeException ignored){}
+  }catch(RuntimeException ignored){}
   speedInfo.setText(text);
  }
  String ssidOf(WifiNetworkSuggestion s){
-  try{
-   if(Build.VERSION.SDK_INT>=33&&s.getWifiSsid()!=null){String t=s.getWifiSsid().getUtf8Text();if(t!=null)return t;}
-   return String.valueOf(s.getSsid());
-  }catch(RuntimeException e){return "—";}
+  try{ return String.valueOf(s.getSsid()); }catch(RuntimeException e){ return "—"; }
  }
  void loadSuggestions(){
   if(suggestionList==null)return;
@@ -183,7 +180,7 @@ public final class MainActivity extends Activity {
     b.setPixels(row,0,side,0,y,side,1);
    }
    qrView.setImageBitmap(b);qrView.setVisibility(View.VISIBLE);
-  }catch(com.google.zxing.WriterException|IllegalArgumentException|RuntimeException e){
+  }catch(com.google.zxing.WriterException|RuntimeException e){
    qrView.setImageDrawable(null);qrView.setVisibility(View.GONE);
   }
  }

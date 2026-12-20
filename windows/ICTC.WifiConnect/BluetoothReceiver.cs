@@ -51,7 +51,9 @@ internal static class BluetoothReceiver
             if (rest != total - 8) throw new ArgumentException("Khung nhận bị cắt.");
             payload = new byte[total];
             Array.Copy(head, payload, 8);
-            reader.ReadBytes(payload.AsSpan(8));
+            var tail = new byte[total - 8];
+            reader.ReadBytes(tail);
+            Array.Copy(tail, 0, payload, 8, tail.Length);
             reader.DetachStream();
             var (ssid, pass) = Protocol.Decode(payload);
             Report($"Đã nhận Wi-Fi \"{ssid}\" từ điện thoại. Đang kết nối Windows…");
