@@ -39,7 +39,10 @@ jobs:
           java -cp /tmp/ictc-protocol-test vn.ictc.wificonnect.ProtocolTest
       - name: Android compile and lint
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKM" ]; then SDKM="$(command -v sdkmanager)"; fi
+          yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+          "$SDKM" "platforms;android-35" "build-tools;35.0.0" >/dev/null
           gradle --project-dir android assembleDebug lintDebug
       - uses: actions/upload-artifact@v4
         with:

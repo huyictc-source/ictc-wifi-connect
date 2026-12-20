@@ -35,7 +35,7 @@ internal static class BluetoothReceiver
         provider = null; listener = null;
         Report("Đã dừng nhận từ điện thoại.");
     }
-    static async void OnConnection(StreamSocketListener sender, StreamSocketListener.ConnectionReceivedEventArgs args)
+    static async void OnConnection(StreamSocketListener sender, StreamSocketListenerConnectionReceivedEventArgs args)
     {
         using var socket = args.Socket;
         byte status = 1;
