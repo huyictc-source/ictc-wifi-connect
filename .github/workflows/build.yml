@@ -1,0 +1,47 @@
+name: ICTC WiFi Connect native builds
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Protocol tests
+        run: dotnet run --project tests/dotnet/ProtocolTest.csproj -c Release
+      - name: Publish Windows x64 self-contained
+        run: dotnet publish windows/ICTC.WifiConnect/ICTC.WifiConnect.csproj -c Release -r win-x64 --self-contained true -o artifacts/windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ICTC-WiFi-Connect-Windows-x64
+          path: artifacts/windows/
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Protocol JVM tests
+        run: |
+          mkdir -p /tmp/ictc-protocol-test
+          javac -encoding UTF-8 -d /tmp/ictc-protocol-test android/app/src/main/java/vn/ictc/wificonnect/Protocol.java tests/ProtocolTest.java
+          java -cp /tmp/ictc-protocol-test vn.ictc.wificonnect.ProtocolTest
+      - name: Android compile and lint
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          gradle --project-dir android assembleDebug lintDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ICTC-WiFi-Connect-Android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
