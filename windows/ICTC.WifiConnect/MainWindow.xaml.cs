@@ -24,8 +24,9 @@ public partial class MainWindow : Window
         try {
             var list=NativeWifi.Scan();
             Networks.ItemsSource=list;
+            ConnectionPillText.Text=list.FirstOrDefault(x=>x.State=="Đang kết nối") is { } connected?$"Wi-Fi đang kết nối · {connected.Ssid}":"Chưa kết nối Wi-Fi";
             ManageStatus.Text=list.Count>0?($"Tìm thấy {list.Count} mạng quanh đây. Nhấp đúp một mạng để điền tên vào phần chia sẻ."):"Không thấy mạng nào. Bật Wi-Fi và bấm Làm mới.";
-        } catch(Exception ex) when(ex is InvalidOperationException or System.ComponentModel.Win32Exception){ ManageStatus.Text=ex.Message; }
+        } catch(Exception ex) when(ex is InvalidOperationException or System.ComponentModel.Win32Exception){ ManageStatus.Text=ex.Message; ConnectionPillText.Text="Không đọc được Wi-Fi"; }
     }
     void Profiles(){
         try {

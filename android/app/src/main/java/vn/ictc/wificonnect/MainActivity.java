@@ -23,23 +23,26 @@ import java.util.*;
 public final class MainActivity extends Activity {
  private final List<BluetoothDevice> devices=new ArrayList<>();
  private final List<WifiNetworkSuggestion> currentSuggestions=new ArrayList<>();
- private Spinner picker; private TextView status; private Button start,stop; private ListView suggestionList; private ImageView qrView; private Spinner pcPicker; private EditText inSsid,inPass; private TextView speedInfo; private android.content.SharedPreferences prefs;
+ private Spinner picker; private TextView status,statusPill; private Button start,stop; private ListView suggestionList; private ImageView qrView; private Spinner pcPicker; private EditText inSsid,inPass; private TextView speedInfo; private android.content.SharedPreferences prefs;
  private final android.content.SharedPreferences.OnSharedPreferenceChangeListener listener=(p,k)->runOnUiThread(this::update);
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  TextView text(String t,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(t);v.setTextSize(size);v.setTextColor(color);if(bold)v.setTypeface(null,Typeface.BOLD);return v;}
  GradientDrawable bg(int color,int radius){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));return g;}
+ TextView pill(String t){TextView v=text(t,12,0xff066a6d,true);v.setBackground(bg(0xffe6f4f4,99));v.setPadding(dp(16),dp(7),dp(16),dp(7));return v;}
  Button button(String label,int color){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextColor(Color.WHITE);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(color));b.setMinHeight(dp(48));return b;}
  void add(LinearLayout l,View v,int margin){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(margin);l.addView(v,p);}
- LinearLayout card(LinearLayout root){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setPadding(dp(18),dp(18),dp(18),dp(18));c.setBackground(bg(Color.WHITE,14));add(root,c,14);return c;}
+ void addWrap(LinearLayout l,View v,int margin){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);p.bottomMargin=dp(margin);l.addView(v,p);}
+ LinearLayout card(LinearLayout root){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setPadding(dp(18),dp(18),dp(18),dp(18));GradientDrawable g=bg(Color.WHITE,16);g.setStroke(dp(1),0xffdfe7ee);c.setBackground(g);add(root,c,16);return c;}
  @Override public void onCreate(Bundle state){
   super.onCreate(state);prefs=getSharedPreferences("receiver_state",MODE_PRIVATE);
   ScrollView sc=new ScrollView(this);sc.setFillViewport(true);
-  LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(20),dp(18),dp(20));root.setBackgroundColor(Color.rgb(242,246,250));
+  LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(20),dp(18),dp(20));root.setBackgroundColor(Color.rgb(238,242,246));
   sc.addView(root);setContentView(sc);
   sc.setOnApplyWindowInsetsListener((view,insets)->{android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars());view.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;});
-  LinearLayout hero=new LinearLayout(this);hero.setOrientation(LinearLayout.VERTICAL);hero.setPadding(dp(20),dp(22),dp(20),dp(22));hero.setBackground(bg(0xff0d3144,16));
-  add(hero,text("ICTC WIFI CONNECT",24,Color.WHITE,true),6);
-  add(hero,text("Nhận Wi-Fi từ máy tính đã ghép nối",15,0xffc4edee,false),0);add(root,hero,16);
+  LinearLayout hero=new LinearLayout(this);hero.setOrientation(LinearLayout.VERTICAL);hero.setPadding(dp(20),dp(22),dp(20),dp(22));hero.setBackground(bg(0xff0d3144,18));
+  add(hero,text("ICTC WIFI CONNECT",24,Color.WHITE,true),8);
+  add(hero,text("Nhận Wi-Fi từ máy tính đã ghép nối",15,0xffc4edee,false),12);
+  statusPill=pill("Đang kiểm tra…");addWrap(hero,statusPill,0);add(root,hero,16);
   LinearLayout c=card(root);
   add(c,text("Máy tính được phép gửi",18,0xff192d40,true),8);
   add(c,text("Ghép nối Windows với điện thoại trong Cài đặt Bluetooth. Chỉ máy được chọn có thể gửi Wi-Fi.",14,0xff64788a,false),14);
@@ -110,6 +113,7 @@ public final class MainActivity extends Activity {
   if(prefs==null||status==null)return;
   boolean running=ReceiverService.isRunning();
   String message=prefs.getString("status","Chưa bật chế độ nhận.");
+  statusPill.setText(running?"Đang nhận Wi-Fi":"Chế độ nhận tắt");
   status.setText(running?message:("Chế độ nhận đã tắt. "+message));
   start.setEnabled(!running);stop.setEnabled(running);picker.setEnabled(!running);
   loadSuggestions();renderQr();loadSpeed();
