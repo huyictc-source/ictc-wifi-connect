@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     bool busy;
     bool suppressSyncToggle;
     readonly WifiAutoHealer autoHealer = new();
+    readonly WifiDefenseGuard defenseGuard = new();
     readonly ObservableCollection<RoomMeasurement> roomMeasurements = new();
     readonly List<long> livePingHistory = new();
     List<LanDevice> lastLanDevices = new();
@@ -44,6 +45,7 @@ public partial class MainWindow : Window
         {
             liveTimer?.Stop();
             autoHealer.Stop();
+            defenseGuard.Stop();
             BluetoothReceiver.Stop();
         };
     }
@@ -256,15 +258,82 @@ public partial class MainWindow : Window
             LanSummaryText.Text = "Đang quét mạng nội bộ (/24) & nhận diện hãng (OUI)…";
             var ctx = await WifiAdvisor.GetActiveWifiContextAsync();
             lastContext = ctx;
-            var list = await WifiAdvisor.DiscoverLanDevicesAsync(ctx?.GatewayIp);
+            var rawList = await WifiAdvisor.DiscoverLanDevicesAsync(ctx?.GatewayIp);
+            var trusted = WifiAdvisor.LoadTrustedLanMacs();
+            var list = WifiDefenseLogic.TagTrustedDevices(rawList, trusted);
             lastLanDevices = list;
             LanDeviceList.ItemsSource = list;
             HomeKpiDevices.Text = list.Count.ToString();
-            LanSummaryText.Text = $"Phát hiện {list.Count} thiết bị đang dùng chung Wi-Fi (Gateway: {ctx?.GatewayIp ?? "—"}).";
-            SetStatus($"Radar LAN: phát hiện {list.Count} thiết bị.");
+            int intruders = list.Count(d => d.Role.Contains("THIẾT BỊ LẠ"));
+            LanSummaryText.Text = intruders > 0
+                ? $"⚠ CẢNH BÁO: Phát hiện {intruders} THIẾT BỊ LẠ trong tổng {list.Count} thiết bị LAN!"
+                : $"Phát hiện {list.Count} thiết bị LAN ({(trusted.Count > 0 ? "tất cả đều trong mốc tin cậy" : "bấm Lưu tin cậy để bật cảnh báo máy lạ")}).";
+            SetStatus(intruders > 0 ? $"⚠ Radar LAN: phát hiện {intruders} thiết bị lạ!" : $"Radar LAN: {list.Count} thiết bị.");
         }
         catch (Exception ex) { LanSummaryText.Text = $"Lỗi quét LAN: {ex.Message}"; }
         finally { LanScanButton.IsEnabled = true; }
+    }
+
+    void SaveTrustedLan_Click(object sender, RoutedEventArgs e)
+    {
+        if (lastLanDevices.Count == 0) { SetStatus("Hãy bấm Quét LAN trước khi lưu mốc tin cậy."); return; }
+        WifiAdvisor.SaveTrustedLanMacs(lastLanDevices.Select(d => d.MacAddress));
+        var tagged = WifiDefenseLogic.TagTrustedDevices(lastLanDevices, WifiAdvisor.LoadTrustedLanMacs());
+        lastLanDevices = tagged;
+        LanDeviceList.ItemsSource = tagged;
+        LanSummaryText.Text = $"Đã lưu {tagged.Count} thiết bị làm mốc tin cậy. Lần quét sau sẽ báo ngay nếu có máy lạ!";
+        SetStatus($"Đã lưu mốc {tagged.Count} thiết bị LAN tin cậy.");
+    }
+
+    void Secret_PasswordChanged(object sender, RoutedEventArgs e)
+    {
+        var res = WifiDefenseLogic.EvaluatePasswordStrength(Secret.Password);
+        PasswordStrengthText.Text = $"{res.Level} (~{res.EntropyBits} bit) — {res.Advice}";
+        PasswordStrengthText.Foreground = new SolidColorBrush(res.Score >= 4 ? Color.FromRgb(52, 211, 153) : (res.Score == 3 ? Color.FromRgb(251, 191, 36) : Color.FromRgb(248, 113, 113)));
+    }
+
+    async void StealthLockdown_Click(object sender, RoutedEventArgs e)
+    {
+        if (!StealthButton.IsEnabled) return;
+        string confirm = "Kích hoạt Khóa cổng & Chế độ tàng hình (cần xác nhận UAC):\n"
+            + "• Bật Windows Firewall trên cả 3 lớp (Domain, Private, Public) với chế độ chặn kết nối đến\n"
+            + "• Khóa cứng các cổng dễ bị xâm nhập trên mạng Public: 21, 23, 135, 139, 445 (SMB), 3389 (RDP), 5900 (VNC), 5985\n"
+            + "• Bật chế độ tàng hình ICMP (chặn máy lạ quét ping phát hiện máy tính này trên Public)\n\nBạn có đồng ý không?";
+        if (MessageBox.Show(confirm, "Xác nhận Khóa cổng & Tàng hình", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        try
+        {
+            StealthButton.IsEnabled = false;
+            SetStatus("Đang kích hoạt Khóa cổng & Tàng hình…");
+            var (ok, msg) = await WifiAdvisor.EnableStealthLockdownAsync();
+            SetStatus(msg);
+            if (ok) await RunSecurityAuditAsync();
+        }
+        finally { StealthButton.IsEnabled = true; }
+    }
+
+    void DefenseStart_Click(object sender, RoutedEventArgs e)
+    {
+        defenseGuard.Start((msg, isAlert) => Dispatcher.Invoke(() =>
+        {
+            DefenseLogText.Text = msg;
+            DefenseLogText.Foreground = new SolidColorBrush(isAlert ? Color.FromRgb(248, 113, 113) : Color.FromRgb(147, 178, 212));
+            if (isAlert)
+            {
+                HomeKpiSecurity.Text = "⚠ Cảnh báo";
+                HomeKpiSecurity.Foreground = new SolidColorBrush(Color.FromRgb(248, 113, 113));
+                SetStatus(msg);
+            }
+        }));
+        DefenseStartButton.IsEnabled = false; DefenseStopButton.IsEnabled = true;
+        SetStatus("Đã bật Giám sát phòng thủ nền (20s).");
+    }
+
+    void DefenseStop_Click(object sender, RoutedEventArgs e)
+    {
+        defenseGuard.Stop();
+        DefenseStartButton.IsEnabled = true; DefenseStopButton.IsEnabled = false;
+        DefenseLogText.Text = "Đã tắt Giám sát phòng thủ nền.";
+        SetStatus("Đã tắt Giám sát phòng thủ nền.");
     }
 
     async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
@@ -692,10 +761,14 @@ public partial class MainWindow : Window
             lastContext = ctx;
             var report = await WifiAdvisor.AuditPublicWifiSecurityAsync(ctx);
             var (arpAlert, evilAlert) = await WifiAdvisor.RunPublicThreatScanAsync(ctx);
-            bool anyThreat = arpAlert.HasThreat || evilAlert.HasThreat;
+            var openPorts = WifiAdvisor.ScanExposedLocalPorts();
+            bool anyThreat = arpAlert.HasThreat || evilAlert.HasThreat || openPorts.Any(p => p.RiskLevel == "Rất cao");
             SecurityScoreText.Text = report.Summary;
             ThreatStatusText.Text = $"• {arpAlert.Title}: {arpAlert.Detail}\n• {evilAlert.Title}: {evilAlert.Detail}";
             ThreatStatusText.Foreground = new SolidColorBrush(anyThreat ? Color.FromRgb(248, 113, 113) : Color.FromRgb(52, 211, 153));
+            PortAuditText.Text = openPorts.Count == 0
+                ? "✓ Quét cổng cục bộ: Không phát hiện cổng nguy hiểm (SMB/RDP/Telnet/VNC) mở ra mạng ngoài."
+                : $"⚠ Phát hiện {openPorts.Count} cổng mở nhạy cảm: " + string.Join(", ", openPorts.Select(p => $"{p.Port} ({p.Service})")) + " → Nên bấm Khóa cổng & Tàng hình.";
             SecurityDetailsText.Text = string.Join("\n", report.Items.Select(i => $"{(i.Passed ? "[Đạt]" : "[Cần bật]")} {i.Name}: {i.Detail}"));
             UpdateKpiCards(ctx, null, report, anyThreat);
             SetStatus(anyThreat ? "CẢNH BÁO: Phát hiện dấu hiệu bất thường trên mạng Wi-Fi!" : "Bảo mật mạng an toàn.");

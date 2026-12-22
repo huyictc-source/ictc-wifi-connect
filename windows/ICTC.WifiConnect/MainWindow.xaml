@@ -724,7 +724,8 @@
            </StackPanel>
            <StackPanel Grid.Column="2">
             <TextBlock Text="Mật khẩu WPA2" FontWeight="SemiBold" FontSize="11.5" Margin="0,0,0,4"/>
-            <PasswordBox x:Name="Secret" MaxLength="63"/>
+            <PasswordBox x:Name="Secret" MaxLength="63" PasswordChanged="Secret_PasswordChanged"/>
+            <TextBlock x:Name="PasswordStrengthText" Text="Kiểm tra độ mạnh mật khẩu cục bộ (trong RAM)." FontSize="11" Foreground="#93B2D4" Margin="0,4,0,0"/>
            </StackPanel>
           </Grid>
           <CheckBox x:Name="ReplaceProfile" Content="Cho phép cập nhật cấu hình Windows cùng tên" Margin="0,0,0,4"/>
@@ -858,16 +859,30 @@
          </Border>
          <Border Style="{StaticResource GlassCard}">
           <StackPanel>
-           <TextBlock Text="Lá chắn Wi-Fi công cộng &amp; ARP / Evil Twin" Style="{StaticResource CardTitle}" Margin="0,0,0,4"/>
-           <TextBlock x:Name="SecurityScoreText" Text="Bấm Kiểm tra để quét 5 tiêu chí + ARP Spoofing + Evil Twin." FontWeight="SemiBold" Margin="0,0,0,4"/>
+           <TextBlock Text="Lá chắn Wi-Fi công cộng &amp; Khóa cổng tàng hình" Style="{StaticResource CardTitle}" Margin="0,0,0,4"/>
+           <TextBlock x:Name="SecurityScoreText" Text="Bấm Kiểm tra để quét 5 tiêu chí + ARP Spoofing + Evil Twin + Cổng mở." FontWeight="SemiBold" Margin="0,0,0,4"/>
            <TextBlock x:Name="ThreatStatusText" Text="" FontWeight="SemiBold" Foreground="#34D399" Margin="0,0,0,4"/>
+           <TextBlock x:Name="PortAuditText" Text="Chưa quét cổng TCP mở trên máy." Style="{StaticResource SubtleText}" Margin="0,0,0,4"/>
            <TextBlock x:Name="SecurityDetailsText" Text="" Style="{StaticResource SubtleText}" Margin="0,0,0,8"/>
            <WrapPanel>
-            <Button x:Name="AuditSecurityButton" Content="Kiểm tra bảo mật" Click="AuditSecurity_Click"/>
+            <Button x:Name="AuditSecurityButton" Content="Kiểm tra bảo mật &amp; Cổng" Click="AuditSecurity_Click"/>
             <Button x:Name="ShieldButton" Content="Bật lá chắn công cộng" Click="Shield_Click" Style="{StaticResource PrimaryButton}"/>
+            <Button x:Name="StealthButton" Content="Khóa cổng &amp; Tàng hình" Click="StealthLockdown_Click" Style="{StaticResource DangerButton}"/>
             <Button Content="MAC ngẫu nhiên" Click="WifiSettings_Click"/>
             <Button Content="VPN" Click="VpnSettings_Click"/>
            </WrapPanel>
+          </StackPanel>
+         </Border>
+         <Border Style="{StaticResource GlassCard}">
+          <StackPanel>
+           <DockPanel Margin="0,0,0,6">
+            <WrapPanel DockPanel.Dock="Right">
+             <Button x:Name="DefenseStartButton" Content="Bật giám sát" Click="DefenseStart_Click" Style="{StaticResource PrimaryButton}" Margin="0,0,6,0"/>
+             <Button x:Name="DefenseStopButton" Content="Tắt" Click="DefenseStop_Click" IsEnabled="False" Margin="0"/>
+            </WrapPanel>
+            <TextBlock Text="Giám sát phòng thủ nền (20s)" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
+           </DockPanel>
+           <TextBlock x:Name="DefenseLogText" Text="Chưa bật giám sát chống tấn công ARP / Evil Twin nền." Style="{StaticResource SubtleText}"/>
           </StackPanel>
          </Border>
         </StackPanel>
@@ -876,8 +891,11 @@
          <Border Style="{StaticResource GlassCard}">
           <StackPanel>
            <DockPanel Margin="0,0,0,6">
-            <Button DockPanel.Dock="Right" x:Name="LanScanButton" Content="Quét LAN" Click="LanScan_Click" Style="{StaticResource PrimaryButton}" Margin="0"/>
-            <TextBlock Text="Radar thiết bị đang dùng chung Wi-Fi" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
+            <WrapPanel DockPanel.Dock="Right">
+             <Button Content="Lưu tin cậy" Click="SaveTrustedLan_Click" Margin="0,0,6,0" ToolTip="Lưu các thiết bị hiện tại làm mốc tin cậy để phát hiện máy lạ"/>
+             <Button x:Name="LanScanButton" Content="Quét LAN" Click="LanScan_Click" Style="{StaticResource PrimaryButton}" Margin="0"/>
+            </WrapPanel>
+            <TextBlock Text="Radar thiết bị LAN &amp; Phát hiện xâm nhập" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
            </DockPanel>
            <TextBlock x:Name="LanSummaryText" Text="Quét dải /24 để phát hiện thiết bị lạ &amp; nhận diện hãng (OUI)." Style="{StaticResource SubtleText}" Margin="0,0,0,8"/>
            <ListView x:Name="LanDeviceList" Height="165">
@@ -957,7 +975,7 @@
       <StackPanel>
        <Border Style="{StaticResource GlassCard}">
         <StackPanel>
-         <TextBlock Text="ICTC WiFi Connect 0.6.0 PRO" FontSize="20" FontWeight="Bold" Margin="0,0,0,6"/>
+         <TextBlock Text="ICTC WiFi Connect 0.7.0 PRO" FontSize="20" FontWeight="Bold" Margin="0,0,0,6"/>
          <TextBlock Text="Bộ công cụ quản lý, chẩn đoán phổ RF, tăng tốc tối đa, bảo mật Wi-Fi công cộng và đồng bộ đa thiết bị cục bộ." Foreground="#B6CDE6" Margin="0,0,0,12"/>
          <TextBlock Text="• 100% cục bộ — không máy chủ trung gian, không gửi mật khẩu lên Internet.&#x0a;• Thuật toán RF CCI+ACI, RFC 3550 Jitter, Dual-Hop, EWMA Hysteresis Auto-Heal, Multi-Probe DNS Racing, MTU Binary Search, ARP Spoofing &amp; Evil Twin Detector, LAN OUI Radar, và Kho mã hóa AES-256-GCM (.ictcvault)." Style="{StaticResource SubtleText}"/>
         </StackPanel>

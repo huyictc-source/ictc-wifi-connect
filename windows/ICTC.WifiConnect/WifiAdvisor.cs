@@ -1,8 +1,10 @@
 using System.Diagnostics;
+using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace ICTC.WifiConnect;
@@ -463,6 +465,54 @@ internal static class WifiAdvisor
         return new MtuDiscoveryResult(mtu, bestPayload, advice);
     }
 
+    internal static List<ExposedPortInfo> ScanExposedLocalPorts()
+    {
+        var listeners = IPGlobalProperties.GetIPGlobalProperties()
+            .GetActiveTcpListeners()
+            .Select(ep => (ep.Address.ToString(), ep.Port));
+        return WifiDefenseLogic.AuditExposedPorts(listeners);
+    }
+
+    internal static async Task<(bool Ok, string Message)> EnableStealthLockdownAsync()
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("$ErrorActionPreference = 'SilentlyContinue'");
+        sb.AppendLine("Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True -DefaultInboundAction Block -DefaultOutboundAction Allow");
+        sb.AppendLine("Get-NetFirewallRule -DisplayGroup 'File and Printer Sharing','Network Discovery' | Where-Object { $_.Profile -match 'Public|Any' } | Disable-NetFirewallRule");
+        sb.AppendLine("Remove-NetFirewallRule -DisplayName 'ICTC-Stealth-Block-Risky-Ports' -ErrorAction SilentlyContinue");
+        sb.AppendLine("New-NetFirewallRule -DisplayName 'ICTC-Stealth-Block-Risky-Ports' -Direction Inbound -Action Block -Protocol TCP -LocalPort 21,23,135,139,445,3389,5900,5985 -Profile Public");
+        sb.AppendLine("Remove-NetFirewallRule -DisplayName 'ICTC-Stealth-Block-Ping' -ErrorAction SilentlyContinue");
+        sb.AppendLine("New-NetFirewallRule -DisplayName 'ICTC-Stealth-Block-Ping' -Direction Inbound -Action Block -Protocol ICMPv4 -IcmpType 8 -Profile Public");
+        sb.AppendLine("exit 0");
+
+        var (ok, msg) = await RunElevatedScriptAsync(sb.ToString());
+        return ok
+            ? (true, "Đã kích hoạt Khóa cổng & Tàng hình (Tường lửa 3 lớp, chặn cổng 21/23/135/139/445/3389/5900/5985 và chặn dò ping trên Public).")
+            : (false, msg);
+    }
+
+    private static string TrustedLanPath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ICTC-WiFi-Connect", "trusted-lan.json");
+
+    internal static HashSet<string> LoadTrustedLanMacs()
+    {
+        try
+        {
+            if (!File.Exists(TrustedLanPath)) return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var list = JsonSerializer.Deserialize<List<string>>(File.ReadAllText(TrustedLanPath)) ?? new List<string>();
+            return new HashSet<string>(list.Select(m => m.Trim().ToLowerInvariant()), StringComparer.OrdinalIgnoreCase);
+        }
+        catch { return new HashSet<string>(StringComparer.OrdinalIgnoreCase); }
+    }
+
+    internal static void SaveTrustedLanMacs(IEnumerable<string> macs)
+    {
+        string? dir = Path.GetDirectoryName(TrustedLanPath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        var clean = macs.Where(m => !string.IsNullOrWhiteSpace(m)).Select(m => m.Trim().ToLowerInvariant()).Distinct().ToList();
+        File.WriteAllText(TrustedLanPath, JsonSerializer.Serialize(clean));
+    }
+
     internal static void OpenRouterAdmin(string? gatewayIp)
     {
         string target = IPAddress.TryParse(gatewayIp, out var ip) && ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
@@ -616,6 +666,54 @@ internal sealed class WifiAutoHealer
                     {
                         _sm.RecordOutcome(false);
                         onStatus($"[{DateTime.Now:HH:mm:ss}] Lỗi Auto-Heal: {ex.Message} (backoff {_sm.CurrentBackoffSeconds}s)");
+                    }
+                }
+            }
+            catch (OperationCanceledException) { }
+        }, cts.Token);
+    }
+
+    internal void Stop()
+    {
+        if (_cts is null) return;
+        try { _cts.Cancel(); } catch { }
+        try { _cts.Dispose(); } catch { }
+        _cts = null;
+    }
+}
+
+internal sealed class WifiDefenseGuard
+{
+    private CancellationTokenSource? _cts;
+    internal bool IsRunning => _cts is not null && !_cts.IsCancellationRequested;
+
+    internal void Start(Action<string, bool> onEvent)
+    {
+        Stop();
+        var cts = new CancellationTokenSource();
+        _cts = cts;
+        onEvent($"[{DateTime.Now:HH:mm:ss}] Đã bật Giám sát phòng thủ nền (ARP Spoofing · Evil Twin mỗi 20s).", false);
+
+        _ = Task.Run(async () =>
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(20));
+            try
+            {
+                while (await timer.WaitForNextTickAsync(cts.Token))
+                {
+                    try
+                    {
+                        var ctx = await WifiAdvisor.GetActiveWifiContextAsync();
+                        var (arp, evil) = await WifiAdvisor.RunPublicThreatScanAsync(ctx);
+                        if (arp.HasThreat) onEvent($"[{DateTime.Now:HH:mm:ss}] ⚠ {arp.Title}: {arp.Detail}", true);
+                        if (evil.HasThreat) onEvent($"[{DateTime.Now:HH:mm:ss}] ⚠ {evil.Title}: {evil.Detail}", true);
+                        if (!arp.HasThreat && !evil.HasThreat)
+                            onEvent($"[{DateTime.Now:HH:mm:ss}] ✓ Quét phòng thủ định kỳ: Không có ARP Spoofing / Evil Twin.", false);
+                    }
+                    catch (OperationCanceledException) { break; }
+                    catch (Exception ex)
+                    {
+                        onEvent($"[{DateTime.Now:HH:mm:ss}] Lỗi quét phòng thủ: {ex.Message}", false);
                     }
                 }
             }

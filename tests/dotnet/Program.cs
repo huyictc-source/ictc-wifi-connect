@@ -107,4 +107,17 @@ Check(WifiAdvisorLogic.RateRoomQuality(80,4,1.2)=="Tuyệt vời");
 Check(WifiAdvisorLogic.RateRoomQuality(30,40,18).Contains("Yếu"));
 string md=WifiAdvisorLogic.BuildDiagnosticReportMarkdown("VNPT_Home","192.168.1.1","5 GHz",36,82,866,"OK",new[]{"Ổn định"},new[]{new LanDevice("192.168.1.1","a0:65:18:00:00:01","VNPT Tech","router","Modem / Router")},new[]{new RoomMeasurement("Phòng khách","5 GHz",36,82,866,3,1.0,"Tuyệt vời")});
 Check(md.Contains("0.5.0 Pro")&&md.Contains("Phòng khách")&&md.Contains("VNPT Tech"));
-Console.WriteLine($"PASS: {tests} .NET protocol, RF/security, vault, OUI & report checks.");
+// 0.7.0 Pro Active Defense tests: exposed port audit, trusted LAN intruder detection, password entropy
+var ports=WifiDefenseLogic.AuditExposedPorts(new[]{("127.0.0.1",445),("0.0.0.0",445),("0.0.0.0",3389),("0.0.0.0",8080)});
+Check(ports.Count==2&&ports[0].Port==445&&ports[1].Port==3389);
+var lanRaw=new[]{
+    new LanDevice("192.168.1.1","a0:65:18:00:00:01","VNPT Tech","gw","Modem / Router"),
+    new LanDevice("192.168.1.10","aa:bb:cc:dd:ee:01","Apple","iphone","Thiết bị LAN"),
+    new LanDevice("192.168.1.99","de:ad:be:ef:00:99","Thiết bị mạng","unknown","Thiết bị LAN")
+};
+var lanTagged=WifiDefenseLogic.TagTrustedDevices(lanRaw,new HashSet<string>{"aa:bb:cc:dd:ee:01"});
+Check(lanTagged[0].Role.Contains("THIẾT BỊ LẠ")&&lanTagged.Any(d=>d.Role=="Tin cậy"));
+Check(WifiDefenseLogic.EvaluatePasswordStrength("12345678").Score<=2);
+Check(WifiDefenseLogic.EvaluatePasswordStrength("0912345678").Score<=2);
+Check(WifiDefenseLogic.EvaluatePasswordStrength("K9#mP2!vX8@qL5zR").Score==5);
+Console.WriteLine($"PASS: {tests} .NET protocol, RF, Active Defense, vault, OUI & report checks.");
