@@ -100,4 +100,11 @@ Check(dec.Count==1&&dec[0].Ssid=="VNPT_Home"&&dec[0].Password=="SecretPass#123")
 try{WifiVault.Decrypt(enc,"WrongPass123");throw new Exception("Should fail");}catch(UnauthorizedAccessException){tests++;}
 enc[^1]^=0xFF;
 try{WifiVault.Decrypt(enc,"MasterPass#2026");throw new Exception("Should detect tamper");}catch(UnauthorizedAccessException){tests++;}
-Console.WriteLine($"PASS: {tests} .NET protocol, RF/security algorithms & AES-256-GCM vault checks.");
+// 0.5.0 Pro tests: OUI vendor lookup, room quality rating, report export
+Check(WifiAdvisorLogic.LookupOuiVendor("a0:65:18:11:22:33")=="VNPT Tech");
+Check(WifiAdvisorLogic.LookupOuiVendor("02:ab:cd:ef:11:22").Contains("MAC ngẫu nhiên"));
+Check(WifiAdvisorLogic.RateRoomQuality(80,4,1.2)=="Tuyệt vời");
+Check(WifiAdvisorLogic.RateRoomQuality(30,40,18).Contains("Yếu"));
+string md=WifiAdvisorLogic.BuildDiagnosticReportMarkdown("VNPT_Home","192.168.1.1","5 GHz",36,82,866,"OK",new[]{"Ổn định"},new[]{new LanDevice("192.168.1.1","a0:65:18:00:00:01","VNPT Tech","router","Modem / Router")},new[]{new RoomMeasurement("Phòng khách","5 GHz",36,82,866,3,1.0,"Tuyệt vời")});
+Check(md.Contains("0.5.0 Pro")&&md.Contains("Phòng khách")&&md.Contains("VNPT Tech"));
+Console.WriteLine($"PASS: {tests} .NET protocol, RF/security, vault, OUI & report checks.");

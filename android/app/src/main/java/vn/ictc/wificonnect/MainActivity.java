@@ -35,10 +35,19 @@ public final class MainActivity extends Activity {
  TextView text(String t,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(t);v.setTextSize(size);v.setTextColor(color);if(bold)v.setTypeface(null,Typeface.BOLD);return v;}
  GradientDrawable bg(int color,int radius){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));return g;}
  TextView pill(String t){TextView v=text(t,12,0xff066a6d,true);v.setBackground(bg(0xffe6f4f4,99));v.setPadding(dp(16),dp(7),dp(16),dp(7));return v;}
- Button button(String label,int color){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextColor(Color.WHITE);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(color));b.setMinHeight(dp(48));return b;}
+ Button button(String label,int color){
+  Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextSize(13);b.setMinHeight(dp(44));
+  b.setStateListAnimator(null);b.setElevation(0);b.setPadding(dp(14),dp(8),dp(14),dp(8));
+  boolean isPrimary=(color==0xff087F83||color==0xff0d9488);
+  GradientDrawable g=bg(isPrimary?0xff0d9488:0xfff1f5f9,10);
+  if(!isPrimary)g.setStroke(dp(1),0xffe2e8f0);
+  b.setBackground(g);
+  b.setTextColor(isPrimary?Color.WHITE:0xff0f172a);
+  return b;
+ }
  void add(LinearLayout l,View v,int margin){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(margin);l.addView(v,p);}
  void addWrap(LinearLayout l,View v,int margin){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);p.bottomMargin=dp(margin);l.addView(v,p);}
- LinearLayout card(LinearLayout root){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setPadding(dp(18),dp(18),dp(18),dp(18));GradientDrawable g=bg(Color.WHITE,16);g.setStroke(dp(1),0xffdfe7ee);c.setBackground(g);add(root,c,16);return c;}
+ LinearLayout card(LinearLayout root){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setPadding(dp(15),dp(14),dp(15),dp(14));GradientDrawable g=bg(Color.WHITE,12);g.setStroke(dp(1),0xffe2e8f0);c.setBackground(g);add(root,c,12);return c;}
  LinearLayout kpiTile(LinearLayout row,String label,TextView valueView){
   LinearLayout t=new LinearLayout(this);t.setOrientation(LinearLayout.VERTICAL);t.setPadding(dp(14),dp(12),dp(14),dp(12));
   GradientDrawable g=bg(Color.WHITE,14);g.setStroke(dp(1),0xffdfe7ee);t.setBackground(g);
@@ -71,15 +80,20 @@ public final class MainActivity extends Activity {
  }
  @Override public void onCreate(Bundle state){
   super.onCreate(state);prefs=getSharedPreferences("receiver_state",MODE_PRIVATE);
-  LinearLayout shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.setBackgroundColor(Color.rgb(238,242,246));
+  LinearLayout shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.setBackgroundColor(0xfff6f8fa);
   setContentView(shell);
   shell.setOnApplyWindowInsetsListener((view,insets)->{android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars());view.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;});
 
-  LinearLayout hero=new LinearLayout(this);hero.setOrientation(LinearLayout.VERTICAL);hero.setPadding(dp(18),dp(16),dp(18),dp(14));hero.setBackgroundColor(0xff0d3144);
-  add(hero,text("ICTC WIFI CONNECT 0.4 PRO",20,Color.WHITE,true),4);
-  add(hero,text("Chẩn đoán sóng · Chia sẻ Bluetooth/QR · Bảo mật Wi-Fi",13,0xffc4edee,false),8);
-  statusPill=pill("Đang kiểm tra…");addWrap(hero,statusPill,0);
+  LinearLayout hero=new LinearLayout(this);hero.setOrientation(LinearLayout.HORIZONTAL);hero.setGravity(Gravity.CENTER_VERTICAL);
+  hero.setPadding(dp(16),dp(12),dp(16),dp(12));hero.setBackgroundColor(Color.WHITE);
+  LinearLayout titleCol=new LinearLayout(this);titleCol.setOrientation(LinearLayout.VERTICAL);
+  add(titleCol,text("ICTC WiFi 0.5 Pro",17,0xff0f172a,true),2);
+  add(titleCol,text("Phẳng · Gọn · Bảo mật cục bộ",11,0xff64748b,false),0);
+  hero.addView(titleCol,new LinearLayout.LayoutParams(0,-2,1f));
+  statusPill=pill("Đang kiểm tra…");hero.addView(statusPill,new LinearLayout.LayoutParams(-2,-2));
   shell.addView(hero,new LinearLayout.LayoutParams(-1,-2));
+  View topDiv=new View(this);topDiv.setBackgroundColor(0xffe2e8f0);
+  shell.addView(topDiv,new LinearLayout.LayoutParams(-1,dp(1)));
 
   FrameLayout body=new FrameLayout(this);
   shell.addView(body,new LinearLayout.LayoutParams(-1,0,1f));
@@ -150,9 +164,11 @@ public final class MainActivity extends Activity {
   add(scPage,text("Không dùng quyền INTERNET · Không gửi dữ liệu ra máy chủ · 0.4.0 Pro",12,0xff64788a,false),6);
   tabSecurity=tabPage(scPage);body.addView(tabSecurity,new FrameLayout.LayoutParams(-1,-1));
 
-  // BOTTOM NAVIGATION BAR
+  // BOTTOM NAVIGATION BAR (Flat hairline)
+  View botDiv=new View(this);botDiv.setBackgroundColor(0xffe2e8f0);
+  shell.addView(botDiv,new LinearLayout.LayoutParams(-1,dp(1)));
   LinearLayout nav=new LinearLayout(this);nav.setOrientation(LinearLayout.HORIZONTAL);nav.setBackgroundColor(Color.WHITE);
-  nav.setPadding(dp(8),dp(6),dp(8),dp(6));nav.setElevation(dp(8));
+  nav.setPadding(dp(8),dp(6),dp(8),dp(6));nav.setElevation(0);
   navOverview=navButton("Tổng quan",0);navShare=navButton("Chia sẻ",1);navSecurity=navButton("Bảo mật",2);
   nav.addView(navOverview,new LinearLayout.LayoutParams(0,-2,1f));
   nav.addView(navShare,new LinearLayout.LayoutParams(0,-2,1f));

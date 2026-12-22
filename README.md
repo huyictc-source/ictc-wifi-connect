@@ -1,6 +1,17 @@
-# ICTC WIFI CONNECT 0.4.0 Pro — phiên bản thử nghiệm
+# ICTC WIFI CONNECT 0.5.0 Pro — phiên bản thử nghiệm
 
 Ứng dụng Windows và Android cho phép nhập SSID, mật khẩu WPA2-Personal trên Windows một lần, kết nối Windows và gửi cấu hình trực tiếp đến một điện thoại đã ghép nối. Android tiếp nhận cấu hình bằng WifiNetworkSuggestion. Không có máy chủ, không yêu cầu root, không truy xuất mật khẩu đã lưu trên PC.
+
+## Có gì mới trong 0.5.0 Pro
+- **Thiết kế Phẳng, Gọn, Hiện đại (Flat Modern Bento UI):**
+  - **Windows:** Thiết kế lại hoàn toàn với custom flat `ControlTemplate` cho mọi nút bấm/ô nhập/danh sách (không còn viền 3D WPF cũ), bỏ header tối cồng kềnh, dùng **Left Rail** nhỏ gọn có biểu tượng `Segoe MDL2 Assets`, bố cục **Bento 2 cột**, thanh trạng thái toàn cục luôn hiển thị, và nút chuyển nhanh **Sáng / Tối (Flat Light & Flat Dark)**.
+  - **Android:** Bỏ bóng đổ nặng, chuyển sang thanh tiêu đề trắng phẳng 1dp, nút bấm phẳng bo góc hiện đại và Bottom Navigation 3 Tab gọn gàng.
+- **5 tính năng tiên tiến mới:**
+  1. **Live Telemetry (Theo dõi trực tiếp 2s/lần):** Cập nhật sóng %, tốc độ và Sparkline ping thời gian thực khi đi lại trong nhà.
+  2. **Radar thiết bị LAN & Nhận diện hãng (OUI):** Quét dải `/24` tìm toàn bộ thiết bị đang dùng chung Wi-Fi (IP, MAC, Hãng sản xuất / MAC ngẫu nhiên, Vai trò) để phát hiện máy lạ chiếm băng thông.
+  3. **Tìm MTU tối ưu (Binary Search Don't Fragment):** Đo chính xác MTU không phân mảnh (1492 cho cáp quang PPPoE VNPT / 1500 cho IPoE).
+  4. **Đo sóng từng phòng (Mesh Heatmap Logger):** Ghi bảng so sánh sóng/kênh/ping/đánh giá từng vị trí (Nhà trước, Nhà sau, Phòng ngủ) để chọn vị trí đặt cục Mesh chuẩn nhất.
+  5. **Xuất báo cáo chẩn đoán (`.md`/`.txt`):** Xuất toàn bộ kết quả RF, Dual-Hop, LAN Radar và bảng đo phòng chỉ với 1 chạm.
 
 ## Có gì mới trong 0.4.0 Pro
 - **Nâng cấp UI/UX (Windows & Android):**

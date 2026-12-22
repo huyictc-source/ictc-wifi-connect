@@ -359,6 +359,110 @@ internal static class WifiAdvisor
         return (arpAlert, evilAlert);
     }
 
+    internal static async Task<List<LanDevice>> DiscoverLanDevicesAsync(string? gatewayIp)
+    {
+        string? localIp = null;
+        var nic = NetworkInterface.GetAllNetworkInterfaces()
+            .FirstOrDefault(n => n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211
+                && n.OperationalStatus == OperationalStatus.Up);
+        if (nic is not null)
+        {
+            localIp = nic.GetIPProperties().UnicastAddresses
+                .FirstOrDefault(a => a.Address.AddressFamily == AddressFamily.InterNetwork)?.Address.ToString();
+        }
+
+        // Fast parallel ping sweep on local /24 subnet to populate ARP table
+        string? prefix = null;
+        string? seedIp = gatewayIp ?? localIp;
+        if (!string.IsNullOrEmpty(seedIp))
+        {
+            var parts = seedIp.Split('.');
+            if (parts.Length == 4) prefix = $"{parts[0]}.{parts[1]}.{parts[2]}.";
+        }
+        if (prefix is not null)
+        {
+            using var sem = new SemaphoreSlim(48);
+            var sweepTasks = Enumerable.Range(1, 254).Select(async i =>
+            {
+                await sem.WaitAsync();
+                try
+                {
+                    using var p = new Ping();
+                    await p.SendPingAsync(prefix + i, 180);
+                }
+                catch { }
+                finally { sem.Release(); }
+            });
+            await Task.WhenAll(sweepTasks);
+        }
+
+        string arpOut = await RunReadCommandAsync("arp", "-a", 5000);
+        var entries = WifiAdvisorLogic.ParseArpTable(arpOut);
+        if (prefix is not null)
+            entries = entries.Where(e => e.IpAddress.StartsWith(prefix, StringComparison.Ordinal)).ToList();
+
+        var results = new List<LanDevice>();
+        var hostTasks = entries.Select(async e =>
+        {
+            string host = "—";
+            try
+            {
+                var dnsTask = Dns.GetHostEntryAsync(e.IpAddress);
+                if (await Task.WhenAny(dnsTask, Task.Delay(350)) == dnsTask)
+                    host = (await dnsTask).HostName;
+            }
+            catch { }
+            string role = string.Equals(e.IpAddress, gatewayIp, StringComparison.Ordinal)
+                ? "Modem / Router"
+                : (string.Equals(e.IpAddress, localIp, StringComparison.Ordinal) ? "Máy này" : "Thiết bị LAN");
+            string vendor = WifiAdvisorLogic.LookupOuiVendor(e.MacAddress);
+            return new LanDevice(e.IpAddress, e.MacAddress, vendor, host, role);
+        });
+
+        results.AddRange(await Task.WhenAll(hostTasks));
+        return results
+            .OrderByDescending(d => d.Role == "Modem / Router")
+            .ThenByDescending(d => d.Role == "Máy này")
+            .ThenBy(d => d.IpAddress, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    internal static async Task<MtuDiscoveryResult> FindOptimalMtuAsync(string targetHost = "1.1.1.1")
+    {
+        if (!IPAddress.TryParse(targetHost, out var ip)) ip = IPAddress.Parse("1.1.1.1");
+        using var ping = new Ping();
+        var options = new PingOptions(64, dontFragment: true);
+
+        // Quick reachability check at 1252 payload (MTU 1280)
+        var baseReply = await ping.SendPingAsync(ip, 1000, new byte[1252], options);
+        if (baseReply.Status != IPStatus.Success)
+            return new MtuDiscoveryResult(0, 0, "Không đo được MTU (mạng chặn ICMP hoặc chưa có Internet).");
+
+        int low = 1252, high = 1472, bestPayload = 1252;
+        while (low <= high)
+        {
+            int mid = (low + high) / 2;
+            var reply = await ping.SendPingAsync(ip, 1000, new byte[mid], options);
+            if (reply.Status == IPStatus.Success)
+            {
+                bestPayload = mid;
+                low = mid + 1;
+            }
+            else
+            {
+                high = mid - 1;
+            }
+        }
+
+        int mtu = bestPayload + 28;
+        string advice = mtu == 1492
+            ? "Đường truyền PPPoE chuẩn (VNPT/ISP): MTU tối ưu là 1492 (không bị phân mảnh gói tin)."
+            : (mtu >= 1500
+                ? "Đường truyền hỗ trợ MTU chuẩn đầy đủ 1500."
+                : $"MTU tối ưu đo được là {mtu} (payload {bestPayload} byte). Nên đặt MTU = {mtu} trên modem/VPN để tránh phân mảnh gói.");
+        return new MtuDiscoveryResult(mtu, bestPayload, advice);
+    }
+
     internal static void OpenRouterAdmin(string? gatewayIp)
     {
         string target = IPAddress.TryParse(gatewayIp, out var ip) && ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork

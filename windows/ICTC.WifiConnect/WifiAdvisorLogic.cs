@@ -44,6 +44,20 @@ internal sealed record ArpEntry(string IpAddress, string MacAddress);
 
 internal sealed record ThreatAlert(bool HasThreat, string Severity, string Title, string Detail);
 
+internal sealed record LanDevice(string IpAddress, string MacAddress, string Vendor, string Hostname, string Role);
+
+internal sealed record RoomMeasurement(
+    string RoomName,
+    string Band,
+    int Channel,
+    int SignalPercent,
+    long LinkMbps,
+    int PingMs,
+    double JitterMs,
+    string Rating);
+
+internal sealed record MtuDiscoveryResult(int OptimalMtu, int MaxPayload, string Advice);
+
 internal sealed record SecurityCheckItem(string Name, bool Passed, string Detail);
 
 internal sealed record SecurityAuditReport(
@@ -478,6 +492,87 @@ internal static class WifiAdvisorLogic
                 return true;
         }
         return false;
+    }
+
+    private static readonly Dictionary<string, string> OuiTable = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["00:1a:11"] = "Google", ["3c:5a:b4"] = "Google", ["f4:f5:d8"] = "Google",
+        ["00:1b:63"] = "Apple", ["28:cf:e9"] = "Apple", ["3c:06:30"] = "Apple", ["a4:83:e7"] = "Apple", ["f0:18:98"] = "Apple",
+        ["00:16:32"] = "Samsung", ["24:4b:81"] = "Samsung", ["50:01:bb"] = "Samsung", ["8c:77:12"] = "Samsung", ["bc:72:b1"] = "Samsung",
+        ["04:cf:8c"] = "Xiaomi", ["28:6c:07"] = "Xiaomi", ["64:09:80"] = "Xiaomi", ["7c:1d:d9"] = "Xiaomi", ["f8:a4:5f"] = "Xiaomi",
+        ["00:1e:65"] = "Intel", ["34:02:86"] = "Intel", ["80:86:f2"] = "Intel", ["a4:c4:94"] = "Intel", ["d4:3b:04"] = "Intel",
+        ["00:e0:4c"] = "Realtek", ["52:54:00"] = "QEMU/VM", ["00:50:56"] = "VMware",
+        ["14:cc:20"] = "TP-Link", ["50:c7:bf"] = "TP-Link", ["b0:be:76"] = "TP-Link", ["c0:25:e9"] = "TP-Link",
+        ["00:25:9e"] = "Huawei", ["48:46:fb"] = "Huawei", ["70:72:3c"] = "Huawei", ["c8:d1:5e"] = "Huawei",
+        ["00:19:c6"] = "ZTE / VNPT", ["20:89:86"] = "ZTE / VNPT", ["54:22:f8"] = "ZTE / VNPT", ["cc:1a:fa"] = "ZTE / VNPT",
+        ["a0:65:18"] = "VNPT Tech", ["d4:9a:a0"] = "VNPT Tech", ["e4:75:dc"] = "VNPT Tech",
+        ["24:0a:c4"] = "Espressif IoT", ["30:ae:a4"] = "Espressif IoT", ["84:cc:a8"] = "Espressif IoT",
+        ["04:d4:c4"] = "ASUS", ["2c:fd:a1"] = "ASUS", ["70:8b:cd"] = "ASUS",
+        ["18:66:da"] = "Dell", ["3c:d9:2b"] = "HP", ["c8:5b:76"] = "Lenovo"
+    };
+
+    internal static string LookupOuiVendor(string? macAddress)
+    {
+        if (string.IsNullOrWhiteSpace(macAddress) || macAddress.Length < 8) return "Không rõ";
+        string norm = macAddress.Trim().ToLowerInvariant().Replace('-', ':');
+        string prefix = norm[..8];
+        if (OuiTable.TryGetValue(prefix, out string? vendor)) return vendor;
+        // Locally Administered Address (bit 1 of first octet = 1 -> 2nd hex char in 2,6,a,e)
+        if (norm.Length >= 2 && norm[1] is '2' or '6' or 'a' or 'e')
+            return "MAC ngẫu nhiên (Di động)";
+        return "Thiết bị mạng";
+    }
+
+    internal static string RateRoomQuality(int signalPercent, int pingMs, double jitterMs)
+    {
+        if (signalPercent >= 70 && pingMs > 0 && pingMs <= 10 && jitterMs <= 5) return "Tuyệt vời";
+        if (signalPercent >= 55 && pingMs <= 25 && jitterMs <= 12) return "Khá tốt";
+        if (signalPercent >= 40) return "Trung bình (Nên tối ưu)";
+        return "Yếu (Vùng lõm sóng)";
+    }
+
+    internal static string BuildDiagnosticReportMarkdown(
+        string? ssid,
+        string? gatewayIp,
+        string band,
+        int channel,
+        int signalPercent,
+        long linkMbps,
+        string summary,
+        IEnumerable<string> findings,
+        IEnumerable<LanDevice> devices,
+        IEnumerable<RoomMeasurement> rooms)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("# BÁO CÁO CHẨN ĐOÁN WI-FI — ICTC WiFi Connect 0.5.0 Pro");
+        sb.AppendLine($"- Thời gian: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        sb.AppendLine($"- Mạng Wi-Fi: {ssid ?? "(Chưa kết nối)"} · Gateway: {gatewayIp ?? "—"}");
+        sb.AppendLine($"- Thông số: {band} (Kênh {channel}) · Sóng {signalPercent}% · Tốc độ {linkMbps} Mbps");
+        sb.AppendLine();
+        sb.AppendLine("## 1. Tóm tắt chẩn đoán");
+        sb.AppendLine(summary);
+        foreach (string f in findings) sb.AppendLine($"- {f}");
+        var roomList = rooms.ToList();
+        if (roomList.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("## 2. Đo sóng theo phòng (Mesh Heatmap)");
+            sb.AppendLine("| Vị trí | Băng tần | Kênh | Sóng | Tốc độ | Ping | Jitter | Đánh giá |");
+            sb.AppendLine("|---|---|---|---|---|---|---|---|");
+            foreach (var r in roomList)
+                sb.AppendLine($"| {r.RoomName} | {r.Band} | {r.Channel} | {r.SignalPercent}% | {r.LinkMbps} Mbps | {r.PingMs} ms | {r.JitterMs} ms | {r.Rating} |");
+        }
+        var devList = devices.ToList();
+        if (devList.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine($"## 3. Thiết bị đang trong mạng LAN ({devList.Count})");
+            sb.AppendLine("| IP | MAC | Hãng / Loại | Tên máy | Vai trò |");
+            sb.AppendLine("|---|---|---|---|---|");
+            foreach (var d in devList)
+                sb.AppendLine($"| {d.IpAddress} | `{d.MacAddress}` | {d.Vendor} | {d.Hostname} | {d.Role} |");
+        }
+        return sb.ToString();
     }
 
     internal static int ClampProfilePosition(int targetPosition, int totalCount)
