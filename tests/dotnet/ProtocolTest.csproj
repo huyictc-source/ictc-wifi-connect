@@ -5,6 +5,7 @@
   <Compile Include="../../windows/ICTC.WifiConnect/WifiAdvisorLogic.cs" Link="WifiAdvisorLogic.cs"/>
   <Compile Include="../../windows/ICTC.WifiConnect/WifiDefenseLogic.cs" Link="WifiDefenseLogic.cs"/>
   <Compile Include="../../windows/ICTC.WifiConnect/WifiCommercialLogic.cs" Link="WifiCommercialLogic.cs"/>
+  <Compile Include="../../windows/ICTC.WifiConnect/WifiPowerLogic.cs" Link="WifiPowerLogic.cs"/>
   <Compile Include="../../windows/ICTC.WifiConnect/WifiVault.cs" Link="WifiVault.cs"/>
  </ItemGroup>
 </Project>

@@ -500,6 +500,85 @@ internal static class WifiAdvisor
     private static string LicenseKeyPath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ICTC-WiFi-Connect", "license.key");
 
+    private static string LanAliasesPath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ICTC-WiFi-Connect", "lan-aliases.json");
+
+    internal static (long RxBytes, long TxBytes) GetWifiByteCounters()
+    {
+        try
+        {
+            var nic = NetworkInterface.GetAllNetworkInterfaces()
+                .FirstOrDefault(n => n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211
+                    && n.OperationalStatus == OperationalStatus.Up);
+            if (nic is null) return (0, 0);
+            var stats = nic.GetIPv4Statistics();
+            return (stats.BytesReceived, stats.BytesSent);
+        }
+        catch { return (0, 0); }
+    }
+
+    internal static async Task<List<ConnectionFlow>> GetActiveConnectionFlowsAsync(string? filter = null)
+    {
+        var pidMap = new Dictionary<int, string>();
+        foreach (var p in Process.GetProcesses())
+        {
+            try { pidMap[p.Id] = p.ProcessName; } catch { }
+            finally { p.Dispose(); }
+        }
+        string output = await RunReadCommandAsync("netstat", "-ano", 5000);
+        return WifiPowerLogic.ParseNetstatOutput(output, pidMap, filter);
+    }
+
+    internal static async Task<(bool Ok, string Message)> ApplyHostsBlocklistAsync(IEnumerable<string> domains)
+    {
+        string hostsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "drivers", "etc", "hosts");
+        string existing = File.Exists(hostsPath) ? await File.ReadAllTextAsync(hostsPath) : string.Empty;
+        var domainList = domains.ToList();
+        string updated = WifiPowerLogic.BuildUpdatedHostsContent(existing, domainList);
+
+        string tempPath = Path.Combine(Path.GetTempPath(), $"ictc-hosts-{Guid.NewGuid():N}.tmp");
+        await File.WriteAllTextAsync(tempPath, updated, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+        var sb = new StringBuilder();
+        sb.AppendLine("$ErrorActionPreference = 'Stop'");
+        sb.AppendLine($"Copy-Item -LiteralPath '{tempPath}' -Destination '{hostsPath}' -Force");
+        sb.AppendLine($"Remove-Item -LiteralPath '{tempPath}' -Force -ErrorAction SilentlyContinue");
+        sb.AppendLine("ipconfig /flushdns | Out-Null");
+        sb.AppendLine("exit 0");
+
+        var (ok, msg) = await RunElevatedScriptAsync(sb.ToString());
+        if (!ok) { try { File.Delete(tempPath); } catch { } return (false, msg); }
+        return domainList.Count == 0
+            ? (true, "Đã gỡ toàn bộ danh sách chặn web và làm mới DNS (Mở hết).")
+            : (true, $"Đã áp dụng chặn {domainList.Count} tên miền/dịch vụ và làm mới DNS.");
+    }
+
+    internal static Task<(bool Ok, string Message)> ApplySafeDnsPresetAsync(string interfaceAlias, SafeDnsPreset preset) =>
+        ApplyCustomDnsAsync(interfaceAlias, new DnsRaceResult(preset.Label, preset.PrimaryIp, preset.SecondaryIp, preset.DohTemplate, 0, 0, true));
+
+    internal static Dictionary<string, string> LoadLanAliases()
+    {
+        try
+        {
+            if (!File.Exists(LanAliasesPath)) return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            return JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(LanAliasesPath))
+                ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        }
+        catch { return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); }
+    }
+
+    internal static void SaveLanAlias(string mac, string alias)
+    {
+        if (string.IsNullOrWhiteSpace(mac)) return;
+        string? dir = Path.GetDirectoryName(LanAliasesPath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        var map = LoadLanAliases();
+        string key = mac.Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(alias)) map.Remove(key);
+        else map[key] = alias.Trim();
+        File.WriteAllText(LanAliasesPath, JsonSerializer.Serialize(map));
+    }
+
     // Embedded ECDSA P-256 SubjectPublicKeyInfo (replace with your production signing public key before commercial launch)
     internal static readonly byte[] OfficialLicensePublicKeySpki = Convert.FromBase64String(
         "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEq2Ry063qI3kGBkdk9Fwd8MJx5glpFQkGuKXoFEmJ5RmaSw9lPuSWH2lYuZy3kUv+126rTMb2brDSlPvLXk9HKw==");

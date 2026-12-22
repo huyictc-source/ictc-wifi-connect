@@ -913,16 +913,21 @@
             <TextBlock Text="Radar thiết bị LAN &amp; Phát hiện xâm nhập" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
            </DockPanel>
            <TextBlock x:Name="LanSummaryText" Text="Quét dải /24 để phát hiện thiết bị lạ &amp; nhận diện hãng (OUI)." Style="{StaticResource SubtleText}" Margin="0,0,0,8"/>
-           <ListView x:Name="LanDeviceList" Height="165">
+           <ListView x:Name="LanDeviceList" Height="140" Margin="0,0,0,8">
             <ListView.View>
              <GridView>
-              <GridViewColumn Header="IP" Width="96" DisplayMemberBinding="{Binding IpAddress}"/>
-              <GridViewColumn Header="Hãng / Loại" Width="118" DisplayMemberBinding="{Binding Vendor}"/>
-              <GridViewColumn Header="MAC" Width="115" DisplayMemberBinding="{Binding MacAddress}"/>
-              <GridViewColumn Header="Vai trò" Width="90" DisplayMemberBinding="{Binding Role}"/>
+              <GridViewColumn Header="IP" Width="92" DisplayMemberBinding="{Binding IpAddress}"/>
+              <GridViewColumn Header="Tên gợi nhớ" Width="105" DisplayMemberBinding="{Binding Hostname}"/>
+              <GridViewColumn Header="Hãng / Loại" Width="105" DisplayMemberBinding="{Binding Vendor}"/>
+              <GridViewColumn Header="Vai trò" Width="96" DisplayMemberBinding="{Binding Role}"/>
              </GridView>
             </ListView.View>
            </ListView>
+           <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <TextBox x:Name="LanAliasInput" Margin="0,0,6,0" ToolTip="Nhập tên gợi nhớ cho thiết bị đang chọn (VD: Tivi LG, iPhone anh Huy)"/>
+            <Button Grid.Column="1" Content="Đặt tên máy" Click="SaveLanAlias_Click" Margin="0"/>
+           </Grid>
           </StackPanel>
          </Border>
          <Border Style="{StaticResource GlassCard}">
@@ -940,7 +945,112 @@
      </ScrollViewer>
     </TabItem>
 
-    <!-- TAB 5: CÀI ĐẶT (Auto-Heal EWMA + Adapter) -->
+    <!-- TAB 5: LỌC WEB, QUẢNG CÁO & LIVE STREAM (Lấy cảm hứng từ AdGuard + Torch Stream) -->
+    <TabItem>
+     <TabItem.Header>
+      <StackPanel Orientation="Horizontal">
+       <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="15" Margin="0,0,10,0" VerticalAlignment="Center"/>
+       <TextBlock Text="Lọc Web &amp; Stream" VerticalAlignment="Center"/>
+      </StackPanel>
+     </TabItem.Header>
+     <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel>
+       <!-- Top Live Throughput Bar + Sub-tab Pill Switcher -->
+       <DockPanel Margin="0,0,0,10">
+        <Border DockPanel.Dock="Right" Background="#1E3A64" BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="10" Padding="12,5" VerticalAlignment="Center">
+         <TextBlock x:Name="LiveThroughputText" Text="↓ 0 bps  ·  ↑ 0 bps" FontSize="12" FontWeight="Bold" Foreground="#34D399" TextWrapping="NoWrap"/>
+        </Border>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+         <Button x:Name="SubTabStreamBtn" Content="🔥 Live Stream (Torch)" Click="SubTabStream_Click" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0"/>
+         <Button x:Name="SubTabFilterBtn" Content="🛡 Chặn Web, Quảng cáo &amp; Gia đình" Click="SubTabFilter_Click" Margin="0"/>
+        </StackPanel>
+       </DockPanel>
+
+       <!-- SUB-VIEW 1: LIVE CONNECTION STREAM (TORCH) -->
+       <StackPanel x:Name="SubViewStream">
+        <Border Style="{StaticResource GlassCard}">
+         <StackPanel>
+          <DockPanel Margin="0,0,0,8">
+           <WrapPanel DockPanel.Dock="Right">
+            <Button x:Name="StreamToggleBtn" Content="Bật Stream (2s)" Click="StreamToggle_Click" Style="{StaticResource PrimaryButton}" Margin="0,0,6,0"/>
+            <Button Content="Chụp 1 lần" Click="StreamOnce_Click" Margin="0"/>
+           </WrapPanel>
+           <StackPanel>
+            <TextBlock Text="Luồng kết nối trực tiếp (Live Connection Stream)" Style="{StaticResource CardTitle}"/>
+            <TextBlock Text="Soi toàn bộ kết nối TCP/UDP của các ứng dụng trên máy tính theo thời gian thực để phát hiện app chạy ngầm." Style="{StaticResource SubtleText}"/>
+           </StackPanel>
+          </DockPanel>
+          <Grid Margin="0,0,0,8">
+           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+           <TextBox x:Name="StreamFilterInput" Margin="0,0,8,0" ToolTip="Lọc theo tên ứng dụng (VD: chrome, edge) hoặc IP/cổng"/>
+           <TextBlock Grid.Column="1" x:Name="StreamCountText" Text="0 luồng" VerticalAlignment="Center" Foreground="#38BDF8" FontWeight="SemiBold"/>
+          </Grid>
+          <ListView x:Name="ConnectionFlowList" Height="350">
+           <ListView.View>
+            <GridView>
+             <GridViewColumn Header="Ứng dụng" Width="140" DisplayMemberBinding="{Binding ProcessName}"/>
+             <GridViewColumn Header="PID" Width="56" DisplayMemberBinding="{Binding Pid}"/>
+             <GridViewColumn Header="Giao thức" Width="68" DisplayMemberBinding="{Binding Protocol}"/>
+             <GridViewColumn Header="IP Nguồn (Local)" Width="155" DisplayMemberBinding="{Binding LocalEndpoint}"/>
+             <GridViewColumn Header="IP Đích (Remote)" Width="185" DisplayMemberBinding="{Binding RemoteEndpoint}"/>
+             <GridViewColumn Header="Trạng thái" Width="105" DisplayMemberBinding="{Binding State}"/>
+            </GridView>
+           </ListView.View>
+          </ListView>
+         </StackPanel>
+        </Border>
+       </StackPanel>
+
+       <!-- SUB-VIEW 2: CHẶN WEB, QUẢNG CÁO & GIA ĐÌNH (ADGUARD / HOSTS 1-CLICK) -->
+       <StackPanel x:Name="SubViewFilter" Visibility="Collapsed">
+        <Grid>
+         <Grid.ColumnDefinitions><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="0.9*"/></Grid.ColumnDefinitions>
+         <Border Grid.Column="0" Style="{StaticResource GlassCard}">
+          <StackPanel>
+           <TextBlock Text="Chặn dịch vụ 1-Click &amp; Tên miền tùy chỉnh" Style="{StaticResource CardTitle}" Margin="0,0,0,4"/>
+           <TextBlock Text="Tick chọn dịch vụ muốn chặn trên máy tính này (hoặc nhập thêm tên miền), rồi bấm Áp dụng chặn. Bấm Mở hết để gỡ sạch 1 chạm." Style="{StaticResource SubtleText}" Margin="0,0,0,10"/>
+           <UniformGrid x:Name="ServiceBlockGrid" Columns="3" Margin="0,0,0,10">
+            <CheckBox Content="TikTok" Tag="TikTok" Margin="0,0,6,6"/>
+            <CheckBox Content="Facebook" Tag="Facebook" Margin="0,0,6,6"/>
+            <CheckBox Content="YouTube" Tag="YouTube" Margin="0,0,6,6"/>
+            <CheckBox Content="Instagram" Tag="Instagram" Margin="0,0,6,6"/>
+            <CheckBox Content="Reddit" Tag="Reddit" Margin="0,0,6,6"/>
+            <CheckBox Content="Discord" Tag="Discord" Margin="0,0,6,6"/>
+            <CheckBox Content="Netflix" Tag="Netflix" Margin="0,0,6,6"/>
+            <CheckBox Content="Roblox" Tag="Roblox" Margin="0,0,6,6"/>
+            <CheckBox Content="Steam" Tag="Steam" Margin="0,0,6,6"/>
+            <CheckBox Content="Twitch" Tag="Twitch" Margin="0,0,6,6"/>
+            <CheckBox Content="X (Twitter)" Tag="X (Twitter)" Margin="0,0,6,6"/>
+            <CheckBox Content="Tinder" Tag="Tinder" Margin="0,0,6,6"/>
+           </UniformGrid>
+           <TextBlock Text="Tên miền chặn thêm (cách nhau bằng dấu phẩy, VD: shopee.vn, zingnews.vn)" FontSize="11.5" Foreground="#B6CDE6" Margin="0,0,0,4"/>
+           <TextBox x:Name="CustomBlockDomainsInput" Margin="0,0,0,10"/>
+           <WrapPanel Margin="0,0,0,6">
+            <Button x:Name="ApplyBlockBtn" Content="Áp dụng chặn (UAC)" Click="ApplyBlock_Click" Style="{StaticResource PrimaryButton}"/>
+            <Button x:Name="ClearBlockBtn" Content="Mở hết (Gỡ chặn)" Click="ClearBlock_Click" Style="{StaticResource DangerButton}"/>
+           </WrapPanel>
+           <TextBlock x:Name="BlockStatusText" Text="Chưa áp dụng luật chặn nào." Style="{StaticResource SubtleText}"/>
+          </StackPanel>
+         </Border>
+
+         <Border Grid.Column="2" Style="{StaticResource GlassCard}">
+          <StackPanel>
+           <TextBlock Text="DNS Chặn quảng cáo &amp; Bảo vệ gia đình 1-Click" Style="{StaticResource CardTitle}" Margin="0,0,0,4"/>
+           <TextBlock Text="Tự động chuyển DNS + mã hóa DoH (không cần cài Docker AdGuard) để chặn quảng cáo, trang lừa đảo và nội dung 18+." Style="{StaticResource SubtleText}" Margin="0,0,0,12"/>
+           <Button Content="🛡 AdGuard DNS — Chặn quảng cáo (94.140.14.14)" Tag="adguard-ads" Click="ApplySafeDns_Click" HorizontalAlignment="Stretch" Margin="0,0,0,8"/>
+           <Button Content="👨‍👩‍👧 AdGuard Family — Chặn QC + 18+ (94.140.14.15)" Tag="adguard-family" Click="ApplySafeDns_Click" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Stretch" Margin="0,0,0,8"/>
+           <Button Content="🔒 Cloudflare — Chống mã độc (1.1.1.2)" Tag="cf-malware" Click="ApplySafeDns_Click" HorizontalAlignment="Stretch" Margin="0,0,0,8"/>
+           <Button Content="🏠 Cloudflare Family — Mã độc + 18+ (1.1.1.3)" Tag="cf-family" Click="ApplySafeDns_Click" HorizontalAlignment="Stretch" Margin="0,0,0,10"/>
+           <TextBlock x:Name="SafeDnsStatusText" Text="Có thể khôi phục về DHCP tự động bất kỳ lúc nào ở mục Tối ưu &amp; Bảo mật." Style="{StaticResource SubtleText}"/>
+          </StackPanel>
+         </Border>
+        </Grid>
+       </StackPanel>
+      </StackPanel>
+     </ScrollViewer>
+    </TabItem>
+
+    <!-- TAB 6: CÀI ĐẶT (Auto-Heal EWMA + Adapter) -->
     <TabItem>
      <TabItem.Header>
       <StackPanel Orientation="Horizontal">
@@ -1012,7 +1122,7 @@
       <StackPanel>
        <Border Style="{StaticResource GlassCard}">
         <StackPanel>
-         <TextBlock Text="ICTC WiFi Connect 0.8.0 PRO" FontSize="20" FontWeight="Bold" Margin="0,0,0,6"/>
+         <TextBlock Text="ICTC WiFi Connect 0.9.0 PRO" FontSize="20" FontWeight="Bold" Margin="0,0,0,6"/>
          <TextBlock Text="Bộ công cụ quản lý, chẩn đoán phổ RF, tăng tốc tối đa, bảo mật Wi-Fi công cộng và đồng bộ đa thiết bị cục bộ." Foreground="#B6CDE6" Margin="0,0,0,12"/>
          <TextBlock Text="• 100% cục bộ — không máy chủ trung gian, không gửi mật khẩu lên Internet.&#x0a;• Thuật toán RF CCI+ACI, RFC 3550 Jitter, Dual-Hop, EWMA Hysteresis Auto-Heal, Multi-Probe DNS Racing, MTU Binary Search, ARP Spoofing &amp; Evil Twin Detector, LAN OUI Radar, và Kho mã hóa AES-256-GCM (.ictcvault)." Style="{StaticResource SubtleText}"/>
         </StackPanel>

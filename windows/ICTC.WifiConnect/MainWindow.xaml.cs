@@ -27,7 +27,12 @@ public partial class MainWindow : Window
     ActiveWifiContext? lastContext;
     DnsRaceResult? fastestDns;
     DispatcherTimer? liveTimer;
+    DispatcherTimer? streamTimer;
     bool liveTickBusy;
+    bool streamTickBusy;
+    long prevRxBytes;
+    long prevTxBytes;
+    DateTime prevThroughputUtc = DateTime.MinValue;
 
     public MainWindow()
     {
@@ -47,6 +52,7 @@ public partial class MainWindow : Window
         Closing += (_, _) =>
         {
             liveTimer?.Stop();
+            streamTimer?.Stop();
             autoHealer.Stop();
             defenseGuard.Stop();
             BluetoothReceiver.Stop();
@@ -419,7 +425,8 @@ public partial class MainWindow : Window
             lastContext = ctx;
             var rawList = await WifiAdvisor.DiscoverLanDevicesAsync(ctx?.GatewayIp);
             var trusted = WifiAdvisor.LoadTrustedLanMacs();
-            var list = WifiDefenseLogic.TagTrustedDevices(rawList, trusted);
+            var aliases = WifiAdvisor.LoadLanAliases();
+            var list = WifiPowerLogic.ApplyLanAliases(WifiDefenseLogic.TagTrustedDevices(rawList, trusted), aliases);
             lastLanDevices = list;
             LanDeviceList.ItemsSource = list;
             HomeKpiDevices.Text = list.Count.ToString();
@@ -437,11 +444,147 @@ public partial class MainWindow : Window
     {
         if (lastLanDevices.Count == 0) { SetStatus("Hãy bấm Quét LAN trước khi lưu mốc tin cậy."); return; }
         WifiAdvisor.SaveTrustedLanMacs(lastLanDevices.Select(d => d.MacAddress));
-        var tagged = WifiDefenseLogic.TagTrustedDevices(lastLanDevices, WifiAdvisor.LoadTrustedLanMacs());
+        var tagged = WifiPowerLogic.ApplyLanAliases(WifiDefenseLogic.TagTrustedDevices(lastLanDevices, WifiAdvisor.LoadTrustedLanMacs()), WifiAdvisor.LoadLanAliases());
         lastLanDevices = tagged;
         LanDeviceList.ItemsSource = tagged;
         LanSummaryText.Text = $"Đã lưu {tagged.Count} thiết bị làm mốc tin cậy. Lần quét sau sẽ báo ngay nếu có máy lạ!";
         SetStatus($"Đã lưu mốc {tagged.Count} thiết bị LAN tin cậy.");
+    }
+
+    void SaveLanAlias_Click(object sender, RoutedEventArgs e)
+    {
+        if (LanDeviceList.SelectedItem is not LanDevice dev) { SetStatus("Hãy chọn 1 thiết bị trong danh sách LAN trước khi đặt tên."); return; }
+        string alias = LanAliasInput.Text.Trim();
+        WifiAdvisor.SaveLanAlias(dev.MacAddress, alias);
+        lastLanDevices = WifiPowerLogic.ApplyLanAliases(lastLanDevices, WifiAdvisor.LoadLanAliases());
+        LanDeviceList.ItemsSource = lastLanDevices;
+        LanAliasInput.Clear();
+        SetStatus(string.IsNullOrEmpty(alias) ? $"Đã xóa tên gợi nhớ của {dev.IpAddress}." : $"Đã đặt tên \"{alias}\" cho {dev.IpAddress} ({dev.MacAddress}).");
+    }
+
+    void SubTabStream_Click(object sender, RoutedEventArgs e)
+    {
+        SubViewStream.Visibility = Visibility.Visible;
+        SubViewFilter.Visibility = Visibility.Collapsed;
+        SubTabStreamBtn.Style = (Style)FindResource("PrimaryButton");
+        SubTabFilterBtn.Style = (Style)FindResource("GlassButton");
+    }
+
+    void SubTabFilter_Click(object sender, RoutedEventArgs e)
+    {
+        SubViewStream.Visibility = Visibility.Collapsed;
+        SubViewFilter.Visibility = Visibility.Visible;
+        SubTabFilterBtn.Style = (Style)FindResource("PrimaryButton");
+        SubTabStreamBtn.Style = (Style)FindResource("GlassButton");
+    }
+
+    void StreamToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (streamTimer is not null && streamTimer.IsEnabled)
+        {
+            streamTimer.Stop();
+            StreamToggleBtn.Content = "Bật Stream (2s)";
+            SetStatus("Đã dừng Live Connection Stream.");
+            return;
+        }
+        (prevRxBytes, prevTxBytes) = WifiAdvisor.GetWifiByteCounters();
+        prevThroughputUtc = DateTime.UtcNow;
+        streamTimer ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        streamTimer.Tick -= StreamTimer_Tick;
+        streamTimer.Tick += StreamTimer_Tick;
+        streamTimer.Start();
+        StreamToggleBtn.Content = "Dừng Stream";
+        SetStatus("Đang chạy Live Connection Stream & Lưu lượng ↓Rx/↑Tx mỗi 2 giây…");
+        _ = RefreshStreamOnceAsync();
+    }
+
+    async void StreamOnce_Click(object sender, RoutedEventArgs e) => await RefreshStreamOnceAsync();
+
+    async void StreamTimer_Tick(object? sender, EventArgs e) => await RefreshStreamOnceAsync();
+
+    async Task RefreshStreamOnceAsync()
+    {
+        if (streamTickBusy) return;
+        streamTickBusy = true;
+        try
+        {
+            var now = DateTime.UtcNow;
+            var (rx, tx) = WifiAdvisor.GetWifiByteCounters();
+            if (prevThroughputUtc != DateTime.MinValue)
+            {
+                double dt = Math.Max(0.2, (now - prevThroughputUtc).TotalSeconds);
+                double rxRate = Math.Max(0, (rx - prevRxBytes) / dt);
+                double txRate = Math.Max(0, (tx - prevTxBytes) / dt);
+                LiveThroughputText.Text = $"↓ {WifiPowerLogic.FormatBitrate(rxRate)}  ·  ↑ {WifiPowerLogic.FormatBitrate(txRate)}";
+            }
+            prevRxBytes = rx; prevTxBytes = tx; prevThroughputUtc = now;
+
+            var flows = await WifiAdvisor.GetActiveConnectionFlowsAsync(StreamFilterInput.Text);
+            ConnectionFlowList.ItemsSource = flows;
+            StreamCountText.Text = $"{flows.Count} luồng đang hoạt động";
+        }
+        catch { }
+        finally { streamTickBusy = false; }
+    }
+
+    async void ApplyBlock_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ApplyBlockBtn.IsEnabled) return;
+        var domains = new List<string>();
+        foreach (var child in ServiceBlockGrid.Children)
+        {
+            if (child is CheckBox cb && cb.IsChecked == true && cb.Tag is string key
+                && WifiPowerLogic.ServiceDomainPresets.TryGetValue(key, out var list))
+                domains.AddRange(list);
+        }
+        if (!string.IsNullOrWhiteSpace(CustomBlockDomainsInput.Text))
+        {
+            foreach (string raw in CustomBlockDomainsInput.Text.Split(new[] { ',', ';', '\n', ' ' }, StringSplitOptions.RemoveEmptyEntries))
+                if (WifiPowerLogic.IsValidDomain(raw)) domains.Add(raw);
+        }
+        if (domains.Count == 0) { BlockStatusText.Text = "Hãy tick ít nhất 1 dịch vụ hoặc nhập tên miền hợp lệ."; return; }
+        if (MessageBox.Show($"Áp dụng chặn {domains.Distinct().Count()} tên miền vào vùng quản lý ICTC trong file hosts (cần xác nhận UAC)?", "Xác nhận chặn web", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        try
+        {
+            ApplyBlockBtn.IsEnabled = false;
+            var (_, msg) = await WifiAdvisor.ApplyHostsBlocklistAsync(domains);
+            BlockStatusText.Text = msg;
+            SetStatus(msg);
+        }
+        finally { ApplyBlockBtn.IsEnabled = true; }
+    }
+
+    async void ClearBlock_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ClearBlockBtn.IsEnabled) return;
+        if (MessageBox.Show("Gỡ bỏ toàn bộ danh sách chặn web do ICTC thêm vào (Mở hết)?", "Xác nhận mở hết", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        try
+        {
+            ClearBlockBtn.IsEnabled = false;
+            var (ok, msg) = await WifiAdvisor.ApplyHostsBlocklistAsync(Array.Empty<string>());
+            if (ok)
+            {
+                foreach (var child in ServiceBlockGrid.Children)
+                    if (child is CheckBox cb) cb.IsChecked = false;
+                CustomBlockDomainsInput.Clear();
+            }
+            BlockStatusText.Text = msg;
+            SetStatus(msg);
+        }
+        finally { ClearBlockBtn.IsEnabled = true; }
+    }
+
+    async void ApplySafeDns_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn || btn.Tag is not string id) return;
+        var preset = WifiPowerLogic.SafeDnsPresets.FirstOrDefault(p => p.Id == id);
+        if (preset is null) return;
+        var ctx = await WifiAdvisor.GetActiveWifiContextAsync();
+        if (ctx is null) { SafeDnsStatusText.Text = "Chưa thấy Wi-Fi đang kết nối."; return; }
+        if (MessageBox.Show($"Áp dụng {preset.Label} ({preset.PrimaryIp} / {preset.SecondaryIp}) + mã hóa DoH?\n\n{preset.Description}", "Xác nhận DNS An toàn", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        var (_, msg) = await WifiAdvisor.ApplySafeDnsPresetAsync(ctx.InterfaceAlias, preset);
+        SafeDnsStatusText.Text = msg;
+        SetStatus(msg);
     }
 
     void Secret_PasswordChanged(object sender, RoutedEventArgs e)

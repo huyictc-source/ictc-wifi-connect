@@ -140,4 +140,20 @@ using (var ecdsa=System.Security.Cryptography.ECDsa.Create(System.Security.Crypt
     var badLic=WifiCommercialLogic.VerifyLicenseKey(key+"X",pub,new DateTime(2026,12,22));
     Check(!badLic.IsValid);
 }
-Console.WriteLine($"PASS: {tests} .NET protocol, RF, Active Defense, 2D Heatmap, Context & ECDSA License checks.");
+// 0.9.0 Pro Power Suite tests: Hosts Blocker, Netstat Stream, Bitrate, LAN Aliases
+Check(WifiPowerLogic.IsValidDomain("tiktok.com")&&!WifiPowerLogic.IsValidDomain("bad domain;rm"));
+string origHosts="127.0.0.1 localhost\n";
+string blockedHosts=WifiPowerLogic.BuildUpdatedHostsContent(origHosts,new[]{"https://www.tiktok.com/abc","facebook.com"});
+Check(blockedHosts.Contains("127.0.0.1 localhost")&&blockedHosts.Contains("0.0.0.0 tiktok.com")&&blockedHosts.Contains("0.0.0.0 www.facebook.com"));
+string clearedHosts=WifiPowerLogic.BuildUpdatedHostsContent(blockedHosts,Array.Empty<string>());
+Check(clearedHosts.Contains("127.0.0.1 localhost")&&!clearedHosts.Contains("tiktok.com"));
+string sampleNetstat="""
+  TCP    192.168.1.5:51234      142.250.190.46:443     ESTABLISHED     1234
+  TCP    0.0.0.0:445            0.0.0.0:0              LISTENING       4
+""";
+var flows=WifiPowerLogic.ParseNetstatOutput(sampleNetstat,new Dictionary<int,string>{[1234]="chrome"},"chrome");
+Check(flows.Count==1&&flows[0].ProcessName=="chrome"&&flows[0].RemoteEndpoint=="142.250.190.46:443");
+Check(WifiPowerLogic.FormatBitrate(250_000)=="2 Mbps");
+var aliased=WifiPowerLogic.ApplyLanAliases(lanRaw,new Dictionary<string,string>{["aa:bb:cc:dd:ee:01"]="iPhone anh Huy"});
+Check(aliased.Any(d=>d.Hostname=="iPhone anh Huy"));
+Console.WriteLine($"PASS: {tests} .NET full 0.9.0 PRO test suite checks.");
