@@ -156,4 +156,29 @@ Check(flows.Count==1&&flows[0].ProcessName=="chrome"&&flows[0].RemoteEndpoint=="
 Check(WifiPowerLogic.FormatBitrate(250_000)=="2 Mbps");
 var aliased=WifiPowerLogic.ApplyLanAliases(lanRaw,new Dictionary<string,string>{["aa:bb:cc:dd:ee:01"]="iPhone anh Huy"});
 Check(aliased.Any(d=>d.Hostname=="iPhone anh Huy"));
-Console.WriteLine($"PASS: {tests} .NET full 0.9.0 PRO test suite checks.");
+// 1.0.0 Pro Principal Audit tests: 6 GHz RF CCI+ACI, Multi-locale netsh, SNR+MOS, OUI Rogue AP, PS Escaping
+string multiLocaleNetsh="""
+SSID 1 : Office_6G
+    BSSID 1                 : a0:65:18:11:22:33
+         Signal             : 78%
+         Radio type         : 802.11ax
+         Band               : 6 GHz
+         Kanal              : 37
+SSID 2 : Office_6G
+    BSSID 1                 : 24:0a:c4:99:88:77
+         Signal             : 85%
+         Radio type         : 802.11ax
+         Band               : 6 GHz
+         チャネル           : 37
+""";
+var parsed6=WifiAdvisorLogic.ParseNetshBssids(multiLocaleNetsh);
+Check(parsed6.Count==2&&parsed6[0].Band=="6 GHz"&&parsed6[0].Channel==37&&parsed6[1].Channel==37);
+var rec6=WifiAdvisorLogic.RecommendChannel(parsed6,"6 GHz",37,channelWidthMhz:80);
+Check(rec6.RecommendedChannel!=37&&rec6.Scores is not null&&rec6.Scores.Count>=10);
+var linkGood=WifiAdvisorLogic.ComputeLinkQuality(85,Array.Empty<BssidChannelInfo>(),36,"5 GHz",latGood);
+var linkBad=WifiAdvisorLogic.ComputeLinkQuality(25,parsed,"6"=="6"?6:6,"2.4 GHz",latBad);
+Check(linkGood.MosScore>=4.0&&linkGood.SnrDb>=35&&linkBad.MosScore<linkGood.MosScore);
+var rogueOui=WifiAdvisorLogic.DetectEvilTwin("Office_6G","WPA2-Personal",new[]{("Office_6G","WPA2-Personal",85)},parsed6);
+Check(rogueOui.HasThreat&&rogueOui.Title.Contains("Rogue AP"));
+Check(WifiAdvisorLogic.EscapePowerShellSingleQuote("C:\\Users\\O'Connor\\hosts")=="C:\\Users\\O''Connor\\hosts");
+Console.WriteLine($"PASS: {tests} .NET 1.0.0 PRO enterprise audit & wireless algorithm checks.");

@@ -42,8 +42,8 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             await RefreshAsync();
-            Scan();
-            Profiles();
+            await ScanAsync();
+            await ProfilesAsync();
             LinkInfo_Load();
             LoadLicenseState();
             await RefreshKpiSnapshotAsync();
@@ -657,14 +657,17 @@ public partial class MainWindow : Window
         catch { SetStatus("Mở Settings → Bluetooth & devices thủ công."); }
     }
 
-    void Scan_Click(object sender, RoutedEventArgs e) => Scan();
-    void Profiles_Click(object sender, RoutedEventArgs e) => Profiles();
+    async void Scan_Click(object sender, RoutedEventArgs e) => await ScanAsync();
+    async void Profiles_Click(object sender, RoutedEventArgs e) => await ProfilesAsync();
 
-    void Scan()
+    void Scan() => _ = ScanAsync();
+    void Profiles() => _ = ProfilesAsync();
+
+    async Task ScanAsync()
     {
         try
         {
-            var list = NativeWifi.Scan();
+            var list = await Task.Run(() => NativeWifi.Scan());
             HomeNetworks.ItemsSource = list;
             SetStatus(list.Count > 0 ? $"Đã quét thấy {list.Count} mạng Wi-Fi." : "Không thấy mạng Wi-Fi nào.");
         }
@@ -674,11 +677,11 @@ public partial class MainWindow : Window
         }
     }
 
-    void Profiles()
+    async Task ProfilesAsync()
     {
         try
         {
-            var list = NativeWifi.Profiles();
+            var list = await Task.Run(() => NativeWifi.Profiles());
             ProfileList.ItemsSource = list;
             HomePriorityItems.ItemsSource = list.Take(4).ToList();
             HomeKpiSaved.Text = list.Count.ToString();
@@ -1015,12 +1018,15 @@ public partial class MainWindow : Window
             var latency = ctx.GatewayIp is not null ? await WifiAdvisor.MeasureGatewayLatencyAsync(ctx.GatewayIp, 20) : null;
             LatencyStats? internetLatency = DualHopCheck.IsChecked == true ? await WifiAdvisor.MeasureGatewayLatencyAsync("1.1.1.1", 10) : null;
             var diag = WifiAdvisorLogic.BuildRootCauseDiagnosis(ctx.ConnectedSsid, ctx.SignalPercent, ctx.Band, ctx.Channel, ctx.LinkMbps, latency, chRec);
+            var sameBandInterferers = bssids.Where(b => b.Band == ctx.Band && !string.Equals(b.Ssid, ctx.ConnectedSsid, StringComparison.Ordinal));
+            var quality = WifiAdvisorLogic.ComputeLinkQuality(ctx.SignalPercent, sameBandInterferers, ctx.Channel, ctx.Band, latency);
 
             var findings = new List<string>(diag.Findings);
+            findings.Insert(0, $"Chất lượng liên kết thực tế: MOS {quality.MosScore}/4.5 ({quality.Grade}) · RSSI {quality.RssiDbm:0} dBm · Nhiễu nền {quality.NoiseFloorDbm:0.#} dBm · SNR {quality.SnrDb:0.#} dB.");
             if (internetLatency is not null) findings.Add("Dual-Hop: " + WifiAdvisorLogic.AnalyzeDualHop(latency, internetLatency));
             lastFindings = findings;
 
-            DiagSummary.Text = $"{diag.Headline} · {ctx.Band} (Kênh {(ctx.Channel > 0 ? ctx.Channel.ToString() : "?")}) · Sóng {ctx.SignalPercent}% · {ctx.LinkMbps} Mbps";
+            DiagSummary.Text = $"MOS {quality.MosScore}/4.5 · SNR {quality.SnrDb:0.#} dB · {ctx.Band} (Ch {(ctx.Channel > 0 ? ctx.Channel.ToString() : "?")}) · {ctx.LinkMbps} Mbps";
             DiagFindings.Text = string.Join("\n", findings.Select(f => "• " + f));
             RouterChecklistText.Text = string.Join("\n", diag.RouterChecklist);
             UpdateKpiCards(ctx, latency, null, false);
@@ -1095,6 +1101,8 @@ public partial class MainWindow : Window
         try
         {
             BoostButton.IsEnabled = false;
+            SetStatus("Đang chụp Snapshot cấu hình mạng trước khi tối ưu…");
+            var snapshot = await WifiAdvisor.CaptureNetworkSnapshotAsync(ctx.InterfaceAlias);
             SetStatus("Đang áp dụng tối ưu tốc độ…");
             var (ok, msg) = await WifiAdvisor.ApplySpeedBoostAsync(ctx.InterfaceAlias, useDns && fastestDns is null);
             if (ok && useDns && fastestDns is not null)
@@ -1102,10 +1110,30 @@ public partial class MainWindow : Window
                 var (_, dnsMsg) = await WifiAdvisor.ApplyCustomDnsAsync(ctx.InterfaceAlias, fastestDns);
                 msg = dnsMsg + " (kèm hiệu năng card Wi-Fi & TCP/RSS).";
             }
+            if (ok)
+            {
+                SetStatus("Đang kiểm chứng kết nối sau thay đổi (tự động Rollback nếu rớt mạng)…");
+                var (_, verifyNote) = await WifiAdvisor.VerifyConnectivityOrRollbackAsync(snapshot);
+                msg = $"{msg} · {verifyNote}";
+            }
             SetStatus(msg);
             LinkInfo_Load();
         }
         finally { BoostButton.IsEnabled = true; }
+    }
+
+    async void Rollback_Click(object sender, RoutedEventArgs e)
+    {
+        if (!RollbackButton.IsEnabled) return;
+        if (MessageBox.Show("Hoàn tác (Rollback) cấu hình mạng về bản chụp (Snapshot) ngay trước lần thay đổi gần nhất?", "Xác nhận Rollback", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        try
+        {
+            RollbackButton.IsEnabled = false;
+            var (ok, msg) = await WifiAdvisor.RollbackNetworkSnapshotAsync();
+            SetStatus(msg);
+            if (ok) await RunSecurityAuditAsync();
+        }
+        finally { RollbackButton.IsEnabled = true; }
     }
 
     async void Shield_Click(object sender, RoutedEventArgs e)
@@ -1122,8 +1150,14 @@ public partial class MainWindow : Window
         try
         {
             ShieldButton.IsEnabled = false;
+            var snapshot = await WifiAdvisor.CaptureNetworkSnapshotAsync(ctx.InterfaceAlias);
             SetStatus("Đang bật Lá chắn Wi-Fi công cộng…");
             var (ok, msg) = await WifiAdvisor.EnablePublicWifiShieldAsync(ctx.InterfaceAlias);
+            if (ok)
+            {
+                var (_, verifyNote) = await WifiAdvisor.VerifyConnectivityOrRollbackAsync(snapshot);
+                msg = $"{msg} · {verifyNote}";
+            }
             SetStatus(msg);
             if (ok) await RunSecurityAuditAsync();
         }

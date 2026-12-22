@@ -24,8 +24,30 @@ internal sealed record ActiveWifiContext(
 
 internal static class WifiAdvisor
 {
-    private static readonly Regex NetshChannelRx = new(@"(?:Channel|Kênh)\s*:\s*(\d{1,3})\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex NetshChannelRx = new(@"(?:Channel|Kênh|Canal|Kanal|チャネル|채널|频道|頻道)\s*:\s*(\d{1,3})\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex NetshRadioRx = new(@":\s*(802\.11[a-zA-Z0-9/]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex NetshBand6Rx = new(@"\b6\s*GHz\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    internal static NetworkSnapshot? LastSnapshot { get; private set; }
+
+    private static string LastSnapshotPath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ICTC-WiFi-Connect", "last-snapshot.json");
+
+    private static NetworkInterface? FindBestActiveWifiInterface()
+    {
+        return NetworkInterface.GetAllNetworkInterfaces()
+            .Where(n => n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211
+                && n.OperationalStatus == OperationalStatus.Up
+                && !n.Description.Contains("Virtual", StringComparison.OrdinalIgnoreCase)
+                && !n.Description.Contains("Wi-Fi Direct", StringComparison.OrdinalIgnoreCase)
+                && !n.Description.Contains("TAP", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(n => n.GetIPProperties().GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork))
+            .ThenByDescending(n => n.Speed)
+            .FirstOrDefault()
+            ?? NetworkInterface.GetAllNetworkInterfaces()
+                .FirstOrDefault(n => n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211
+                    && n.OperationalStatus == OperationalStatus.Up);
+    }
 
     internal static async Task<string> RunReadCommandAsync(string fileName, string arguments, int timeoutMs = 8000)
     {
@@ -57,9 +79,7 @@ internal static class WifiAdvisor
 
     internal static async Task<ActiveWifiContext?> GetActiveWifiContextAsync()
     {
-        var nic = NetworkInterface.GetAllNetworkInterfaces()
-            .FirstOrDefault(n => n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211
-                && n.OperationalStatus == OperationalStatus.Up);
+        var nic = FindBestActiveWifiInterface();
         if (nic is null) return null;
 
         var ipProps = nic.GetIPProperties();
@@ -87,6 +107,7 @@ internal static class WifiAdvisor
 
         int channel = 0;
         string radio = "802.11";
+        bool is6Ghz = false;
         try
         {
             string ifaceOut = await RunReadCommandAsync("netsh", "wlan show interfaces");
@@ -94,6 +115,7 @@ internal static class WifiAdvisor
             if (chMatch.Success && int.TryParse(chMatch.Groups[1].Value, out int chVal)) channel = chVal;
             var rMatch = NetshRadioRx.Match(ifaceOut);
             if (rMatch.Success) radio = rMatch.Groups[1].Value.Trim();
+            is6Ghz = NetshBand6Rx.IsMatch(ifaceOut);
         }
         catch { }
 
@@ -106,7 +128,7 @@ internal static class WifiAdvisor
             signal,
             security,
             channel,
-            WifiAdvisorLogic.BandFromChannel(channel),
+            WifiAdvisorLogic.BandFromChannel(channel, is6Ghz),
             radio,
             dnsList);
     }
@@ -282,19 +304,50 @@ internal static class WifiAdvisor
     private static string? _lastKnownGatewayIp;
     private static string? _lastKnownGatewayMac;
 
+    // RFC 1035 minimal binary DNS A-record query for "one.one.one.one"
+    private static readonly byte[] DnsProbePacket =
+    {
+        0x1C, 0x7C, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x03, (byte)'o', (byte)'n', (byte)'e',
+        0x03, (byte)'o', (byte)'n', (byte)'e',
+        0x03, (byte)'o', (byte)'n', (byte)'e',
+        0x03, (byte)'o', (byte)'n', (byte)'e',
+        0x00, 0x00, 0x01, 0x00, 0x01
+    };
+
+    private static async Task<double?> ProbeDnsUdpOnceAsync(IPAddress serverIp, int timeoutMs = 1000)
+    {
+        try
+        {
+            using var udp = new UdpClient();
+            udp.Connect(serverIp, 53);
+            var sw = Stopwatch.StartNew();
+            await udp.SendAsync(DnsProbePacket, DnsProbePacket.Length);
+            using var cts = new CancellationTokenSource(timeoutMs);
+            var recv = await udp.ReceiveAsync(cts.Token);
+            sw.Stop();
+            return recv.Buffer.Length >= 12 ? sw.Elapsed.TotalMilliseconds : null;
+        }
+        catch { return null; }
+    }
+
     internal static async Task<List<DnsRaceResult>> RaceDnsProvidersAsync()
     {
         var tasks = DnsCandidates.Select(async c =>
         {
+            var ip = IPAddress.Parse(c.Primary);
             var timings = new List<double>();
             for (int i = 0; i < 4; i++)
             {
+                double? udpMs = await ProbeDnsUdpOnceAsync(ip, 900);
+                if (udpMs.HasValue) { timings.Add(udpMs.Value); continue; }
+                // Fallback to TCP/443 (DoH endpoint) if UDP/53 is filtered
                 var sw = Stopwatch.StartNew();
                 try
                 {
                     using var tcp = new TcpClient();
-                    using var cts = new CancellationTokenSource(1200);
-                    await tcp.ConnectAsync(IPAddress.Parse(c.Primary), 443, cts.Token);
+                    using var cts = new CancellationTokenSource(1100);
+                    await tcp.ConnectAsync(ip, 443, cts.Token);
                     sw.Stop();
                     timings.Add(sw.Elapsed.TotalMilliseconds);
                 }
@@ -310,6 +363,92 @@ internal static class WifiAdvisor
 
         var results = await Task.WhenAll(tasks);
         return WifiAdvisorLogic.RankDnsResults(results);
+    }
+
+    internal static async Task<NetworkSnapshot?> CaptureNetworkSnapshotAsync(string interfaceAlias)
+    {
+        if (!WifiAdvisorLogic.IsSafeInterfaceAlias(interfaceAlias)) return null;
+        try
+        {
+            string catOut = await RunReadCommandAsync("powershell",
+                $"-NoProfile -NonInteractive -Command \"(Get-NetConnectionProfile -InterfaceAlias '{interfaceAlias}' -ErrorAction SilentlyContinue).NetworkCategory\"");
+            string category = string.IsNullOrWhiteSpace(catOut) ? "Private" : catOut.Trim();
+
+            var ctx = await GetActiveWifiContextAsync();
+            var dnsList = ctx?.DnsServers ?? new List<string>();
+            bool isDhcp = dnsList.Count == 0 || !WifiAdvisorLogic.IsKnownSecureDns(dnsList);
+            var snap = new NetworkSnapshot(interfaceAlias, category, dnsList, isDhcp, DateTime.UtcNow);
+            LastSnapshot = snap;
+            try
+            {
+                string? dir = Path.GetDirectoryName(LastSnapshotPath);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                File.WriteAllText(LastSnapshotPath, JsonSerializer.Serialize(snap));
+            }
+            catch { }
+            return snap;
+        }
+        catch { return null; }
+    }
+
+    internal static NetworkSnapshot? LoadLastSnapshot()
+    {
+        if (LastSnapshot is not null) return LastSnapshot;
+        try
+        {
+            if (!File.Exists(LastSnapshotPath)) return null;
+            LastSnapshot = JsonSerializer.Deserialize<NetworkSnapshot>(File.ReadAllText(LastSnapshotPath));
+            return LastSnapshot;
+        }
+        catch { return null; }
+    }
+
+    internal static async Task<(bool Ok, string Message)> RollbackNetworkSnapshotAsync(NetworkSnapshot? snap = null)
+    {
+        snap ??= LoadLastSnapshot();
+        if (snap is null || !WifiAdvisorLogic.IsSafeInterfaceAlias(snap.InterfaceAlias))
+            return (false, "Chưa có bản chụp (Snapshot) cấu hình mạng trước đó để hoàn tác.");
+
+        string safeCat = snap.NetworkCategory is "Public" or "Private" ? snap.NetworkCategory : "Private";
+        var sb = new StringBuilder();
+        sb.AppendLine("$ErrorActionPreference = 'SilentlyContinue'");
+        sb.AppendLine($"Set-NetConnectionProfile -InterfaceAlias '{snap.InterfaceAlias}' -NetworkCategory {safeCat}");
+        if (snap.IsDhcpDns || snap.DnsServers.Count == 0)
+            sb.AppendLine($"Set-DnsClientServerAddress -InterfaceAlias '{snap.InterfaceAlias}' -ResetServerAddresses");
+        else
+        {
+            var validIps = snap.DnsServers.Where(s => IPAddress.TryParse(s, out _)).Take(2).ToList();
+            if (validIps.Count > 0)
+                sb.AppendLine($"Set-DnsClientServerAddress -InterfaceAlias '{snap.InterfaceAlias}' -ServerAddresses ({string.Join(",", validIps.Select(i => $"'{i}'"))})");
+            else
+                sb.AppendLine($"Set-DnsClientServerAddress -InterfaceAlias '{snap.InterfaceAlias}' -ResetServerAddresses");
+        }
+        sb.AppendLine("ipconfig /flushdns");
+        sb.AppendLine("exit 0");
+
+        var (ok, msg) = await RunElevatedScriptAsync(sb.ToString());
+        return ok
+            ? (true, $"Đã hoàn tác (Rollback) về bản chụp lúc {snap.CapturedAtUtc.ToLocalTime():HH:mm:ss} ({safeCat}, {(snap.IsDhcpDns ? "DHCP DNS" : string.Join("/", snap.DnsServers))}).")
+            : (false, msg);
+    }
+
+    internal static async Task<(bool Healthy, string Note)> VerifyConnectivityOrRollbackAsync(NetworkSnapshot? snapshot)
+    {
+        await Task.Delay(3500);
+        var ctx = await GetActiveWifiContextAsync();
+        bool gwOk = false;
+        if (ctx?.GatewayIp is not null)
+        {
+            var gwPing = await MeasureGatewayLatencyAsync(ctx.GatewayIp, 2);
+            gwOk = gwPing is not null && gwPing.Received > 0;
+        }
+        if (gwOk) return (true, "Đã kiểm chứng sau áp dụng: kết nối mạng hoạt động ổn định.");
+        if (snapshot is not null)
+        {
+            var (rolled, rMsg) = await RollbackNetworkSnapshotAsync(snapshot);
+            return (false, rolled ? $"Phát hiện rớt mạng sau thay đổi → Tự động Rollback thành công: {rMsg}" : "Phát hiện rớt mạng, không thể tự Rollback.");
+        }
+        return (false, "Cảnh báo: không phản hồi Gateway sau thay đổi.");
     }
 
     internal static async Task<(bool Ok, string Message)> ApplyCustomDnsAsync(string interfaceAlias, DnsRaceResult dns)
@@ -357,7 +496,10 @@ internal static class WifiAdvisor
         }
         catch { }
 
-        var evilAlert = WifiAdvisorLogic.DetectEvilTwin(ctx?.ConnectedSsid, ctx?.Security, nearby);
+        List<BssidChannelInfo>? bssids = null;
+        try { bssids = await ScanBssidsAsync(); } catch { }
+
+        var evilAlert = WifiAdvisorLogic.DetectEvilTwin(ctx?.ConnectedSsid, ctx?.Security, nearby, bssids);
         return (arpAlert, evilAlert);
     }
 
@@ -539,10 +681,12 @@ internal static class WifiAdvisor
         string tempPath = Path.Combine(Path.GetTempPath(), $"ictc-hosts-{Guid.NewGuid():N}.tmp");
         await File.WriteAllTextAsync(tempPath, updated, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 
+        string safeTemp = WifiAdvisorLogic.EscapePowerShellSingleQuote(tempPath);
+        string safeHosts = WifiAdvisorLogic.EscapePowerShellSingleQuote(hostsPath);
         var sb = new StringBuilder();
         sb.AppendLine("$ErrorActionPreference = 'Stop'");
-        sb.AppendLine($"Copy-Item -LiteralPath '{tempPath}' -Destination '{hostsPath}' -Force");
-        sb.AppendLine($"Remove-Item -LiteralPath '{tempPath}' -Force -ErrorAction SilentlyContinue");
+        sb.AppendLine($"Copy-Item -LiteralPath '{safeTemp}' -Destination '{safeHosts}' -Force");
+        sb.AppendLine($"Remove-Item -LiteralPath '{safeTemp}' -Force -ErrorAction SilentlyContinue");
         sb.AppendLine("ipconfig /flushdns | Out-Null");
         sb.AppendLine("exit 0");
 

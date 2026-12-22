@@ -866,8 +866,9 @@
            <TextBlock x:Name="DnsRaceText" Text="Đo song song Cloudflare, Google, Quad9, OpenDNS để chọn DNS nhanh nhất." Style="{StaticResource SubtleText}" Margin="0,0,0,8"/>
            <CheckBox x:Name="BoostUseDns" Content="Áp dụng kèm DNS thắng cuộc + DoH" IsChecked="True" Margin="0,0,0,8"/>
            <WrapPanel>
-            <Button x:Name="DnsRaceButton" Content="Đo đua DNS" Click="DnsRace_Click"/>
+            <Button x:Name="DnsRaceButton" Content="Đo đua DNS (UDP/DoH)" Click="DnsRace_Click"/>
             <Button x:Name="BoostButton" Content="Tăng tốc tối đa" Click="Boost_Click" Style="{StaticResource PrimaryButton}"/>
+            <Button x:Name="RollbackButton" Content="↩ Hoàn tác (Rollback)" Click="Rollback_Click"/>
             <Button x:Name="RestoreHomeButton" Content="Về DHCP/Private" Click="RestoreHome_Click"/>
            </WrapPanel>
           </StackPanel>
@@ -945,7 +946,7 @@
      </ScrollViewer>
     </TabItem>
 
-    <!-- TAB 5: LỌC WEB, QUẢNG CÁO & LIVE STREAM (Lấy cảm hứng từ AdGuard + Torch Stream) -->
+    <!-- TAB 5: ICTC LIVE TRAFFIC INSPECTOR & CONTENT FILTER -->
     <TabItem>
      <TabItem.Header>
       <StackPanel Orientation="Horizontal">
@@ -961,12 +962,12 @@
          <TextBlock x:Name="LiveThroughputText" Text="↓ 0 bps  ·  ↑ 0 bps" FontSize="12" FontWeight="Bold" Foreground="#34D399" TextWrapping="NoWrap"/>
         </Border>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-         <Button x:Name="SubTabStreamBtn" Content="🔥 Live Stream (Torch)" Click="SubTabStream_Click" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0"/>
-         <Button x:Name="SubTabFilterBtn" Content="🛡 Chặn Web, Quảng cáo &amp; Gia đình" Click="SubTabFilter_Click" Margin="0"/>
+         <Button x:Name="SubTabStreamBtn" Content="⚡ Giám sát luồng trực tiếp" Click="SubTabStream_Click" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0"/>
+         <Button x:Name="SubTabFilterBtn" Content="🛡 Bộ lọc Web, Quảng cáo &amp; Gia đình" Click="SubTabFilter_Click" Margin="0"/>
         </StackPanel>
        </DockPanel>
 
-       <!-- SUB-VIEW 1: LIVE CONNECTION STREAM (TORCH) -->
+       <!-- SUB-VIEW 1: ICTC LIVE CONNECTION INSPECTOR -->
        <StackPanel x:Name="SubViewStream">
         <Border Style="{StaticResource GlassCard}">
          <StackPanel>
@@ -1001,7 +1002,7 @@
         </Border>
        </StackPanel>
 
-       <!-- SUB-VIEW 2: CHẶN WEB, QUẢNG CÁO & GIA ĐÌNH (ADGUARD / HOSTS 1-CLICK) -->
+       <!-- SUB-VIEW 2: ICTC DNS & CONTENT FILTER -->
        <StackPanel x:Name="SubViewFilter" Visibility="Collapsed">
         <Grid>
          <Grid.ColumnDefinitions><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="0.9*"/></Grid.ColumnDefinitions>
@@ -1036,7 +1037,7 @@
          <Border Grid.Column="2" Style="{StaticResource GlassCard}">
           <StackPanel>
            <TextBlock Text="DNS Chặn quảng cáo &amp; Bảo vệ gia đình 1-Click" Style="{StaticResource CardTitle}" Margin="0,0,0,4"/>
-           <TextBlock Text="Tự động chuyển DNS + mã hóa DoH (không cần cài Docker AdGuard) để chặn quảng cáo, trang lừa đảo và nội dung 18+." Style="{StaticResource SubtleText}" Margin="0,0,0,12"/>
+           <TextBlock Text="Chuyển nhanh DNS công cộng hỗ trợ lọc quảng cáo, chống mã độc và nội dung 18+ kèm mã hóa DoH ngay trên Windows." Style="{StaticResource SubtleText}" Margin="0,0,0,12"/>
            <Button Content="🛡 AdGuard DNS — Chặn quảng cáo (94.140.14.14)" Tag="adguard-ads" Click="ApplySafeDns_Click" HorizontalAlignment="Stretch" Margin="0,0,0,8"/>
            <Button Content="👨‍👩‍👧 AdGuard Family — Chặn QC + 18+ (94.140.14.15)" Tag="adguard-family" Click="ApplySafeDns_Click" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Stretch" Margin="0,0,0,8"/>
            <Button Content="🔒 Cloudflare — Chống mã độc (1.1.1.2)" Tag="cf-malware" Click="ApplySafeDns_Click" HorizontalAlignment="Stretch" Margin="0,0,0,8"/>
@@ -1122,7 +1123,7 @@
       <StackPanel>
        <Border Style="{StaticResource GlassCard}">
         <StackPanel>
-         <TextBlock Text="ICTC WiFi Connect 0.9.0 PRO" FontSize="20" FontWeight="Bold" Margin="0,0,0,6"/>
+         <TextBlock Text="ICTC WiFi Connect 1.0.0 PRO" FontSize="20" FontWeight="Bold" Margin="0,0,0,6"/>
          <TextBlock Text="Bộ công cụ quản lý, chẩn đoán phổ RF, tăng tốc tối đa, bảo mật Wi-Fi công cộng và đồng bộ đa thiết bị cục bộ." Foreground="#B6CDE6" Margin="0,0,0,12"/>
          <TextBlock Text="• 100% cục bộ — không máy chủ trung gian, không gửi mật khẩu lên Internet.&#x0a;• Thuật toán RF CCI+ACI, RFC 3550 Jitter, Dual-Hop, EWMA Hysteresis Auto-Heal, Multi-Probe DNS Racing, MTU Binary Search, ARP Spoofing &amp; Evil Twin Detector, LAN OUI Radar, và Kho mã hóa AES-256-GCM (.ictcvault)." Style="{StaticResource SubtleText}"/>
         </StackPanel>

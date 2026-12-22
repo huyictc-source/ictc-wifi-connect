@@ -31,6 +31,20 @@ internal sealed record LatencyStats(
     string QualityLabel,
     List<long>? Samples = null);
 
+internal sealed record LinkQualityMetrics(
+    double RssiDbm,
+    double NoiseFloorDbm,
+    double SnrDb,
+    double MosScore,
+    string Grade);
+
+internal sealed record NetworkSnapshot(
+    string InterfaceAlias,
+    string NetworkCategory,
+    List<string> DnsServers,
+    bool IsDhcpDns,
+    DateTime CapturedAtUtc);
+
 internal sealed record DnsRaceResult(
     string Provider,
     string PrimaryIp,
@@ -78,18 +92,27 @@ internal static class WifiAdvisorLogic
 {
     private static readonly int[] Channels24 = { 1, 6, 11 };
     private static readonly int[] Channels5 = { 36, 40, 44, 48, 149, 153, 157, 161 };
+    private static readonly int[] Channels6Psc = { 5, 21, 37, 53, 69, 85, 101, 117, 133, 149, 165, 181, 197, 213 };
     private static readonly Regex SsidRegex = new(@"^\s*SSID\s+\d+\s*:\s*(.*)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex BssidRegex = new(@"^\s*BSSID\s+\d+\s*:\s*([0-9a-fA-F:]{17})\s*$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex SignalRegex = new(@":\s*(\d{1,3})\s*%", RegexOptions.Compiled);
     private static readonly Regex RadioRegex = new(@":\s*(802\.11[a-zA-Z0-9/]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-    private static readonly Regex ChannelRegex = new(@"(?:Channel|Kênh)\s*:\s*(\d{1,3})\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    // Multi-locale channel header support (EN/VI/FR/ES/DE/JA/KO/ZH)
+    private static readonly Regex ChannelRegex = new(@"(?:Channel|Kênh|Canal|Kanal|チャネル|채널|频道|頻道)\s*:\s*(\d{1,3})\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex Band6Regex = new(@"\b6\s*GHz\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex FallbackTrailingIntRegex = new(@":\s*(\d{1,3})\s*$", RegexOptions.Compiled);
 
-    internal static string BandFromChannel(int channel) => channel switch
+    internal static string BandFromChannel(int channel, bool is6GhzHint = false)
     {
-        >= 1 and <= 14 => "2.4 GHz",
-        >= 32 and <= 177 => "5 GHz",
-        _ => "Khác"
-    };
+        if (is6GhzHint && channel is >= 1 and <= 233) return "6 GHz";
+        return channel switch
+        {
+            >= 1 and <= 14 => "2.4 GHz",
+            >= 32 and <= 177 => "5 GHz",
+            >= 178 and <= 233 => "6 GHz",
+            _ => "Khác"
+        };
+    }
 
     internal static List<BssidChannelInfo> ParseNetshBssids(string output)
     {
@@ -101,6 +124,8 @@ internal static class WifiAdvisorLogic
         int signal = -1;
         int channel = 0;
         string radio = string.Empty;
+        bool is6Ghz = false;
+        bool sawRadio = false;
 
         void Flush()
         {
@@ -112,12 +137,14 @@ internal static class WifiAdvisorLogic
                     Math.Clamp(signal < 0 ? 0 : signal, 0, 100),
                     channel,
                     string.IsNullOrEmpty(radio) ? "802.11" : radio,
-                    BandFromChannel(channel)));
+                    BandFromChannel(channel, is6Ghz)));
             }
             bssid = null;
             signal = -1;
             channel = 0;
             radio = string.Empty;
+            is6Ghz = false;
+            sawRadio = false;
         }
 
         foreach (string rawLine in output.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None))
@@ -140,6 +167,8 @@ internal static class WifiAdvisorLogic
 
             if (bssid is null) continue;
 
+            if (Band6Regex.IsMatch(rawLine)) is6Ghz = true;
+
             var sigMatch = SignalRegex.Match(rawLine);
             if (sigMatch.Success && int.TryParse(sigMatch.Groups[1].Value, out int sigVal))
             {
@@ -151,6 +180,7 @@ internal static class WifiAdvisorLogic
             if (radioMatch.Success)
             {
                 radio = radioMatch.Groups[1].Value.Trim();
+                sawRadio = true;
                 continue;
             }
 
@@ -158,6 +188,15 @@ internal static class WifiAdvisorLogic
             if (chMatch.Success && int.TryParse(chMatch.Groups[1].Value, out int chVal))
             {
                 channel = chVal;
+                continue;
+            }
+
+            // Locale-agnostic fallback: first bare integer 1..233 after Radio type line
+            if (sawRadio && channel == 0)
+            {
+                var fb = FallbackTrailingIntRegex.Match(rawLine);
+                if (fb.Success && int.TryParse(fb.Groups[1].Value, out int fbCh) && fbCh is >= 1 and <= 233)
+                    channel = fbCh;
             }
         }
 
@@ -165,27 +204,47 @@ internal static class WifiAdvisorLogic
         return result;
     }
 
+    internal static double SignalPercentToRssiDbm(int signalPercent) =>
+        (Math.Clamp(signalPercent, 0, 100) / 2.0) - 100.0;
+
     internal static double SignalPercentToLinearPower(int signalPercent)
     {
-        double rssi = (Math.Clamp(signalPercent, 0, 100) / 2.0) - 100.0;
-        return Math.Pow(10.0, (rssi + 100.0) / 20.0);
+        // Linear interference power relative to -95 dBm thermal noise floor
+        double rssi = SignalPercentToRssiDbm(signalPercent);
+        return Math.Pow(10.0, (rssi - (-95.0)) / 10.0);
     }
 
-    internal static double SpectralOverlapWeight24(int channelDiff) => Math.Abs(channelDiff) switch
+    internal static double SpectralOverlapWeight(int channelDiff, string band, int channelWidthMhz)
     {
-        0 => 1.00,
-        1 => 0.78,
-        2 => 0.52,
-        3 => 0.28,
-        4 => 0.08,
-        _ => 0.0
-    };
+        int diff = Math.Abs(channelDiff);
+        if (band == "2.4 GHz")
+        {
+            double span = channelWidthMhz >= 40 ? 1.5 : 1.0;
+            double scaled = diff / span;
+            return scaled switch
+            {
+                <= 0.01 => 1.00,
+                <= 1.0 => 0.78,
+                <= 2.0 => 0.52,
+                <= 3.0 => 0.28,
+                <= 4.0 => 0.08,
+                _ => 0.0
+            };
+        }
+        // 5 GHz & 6 GHz: 1 channel step = 5 MHz; 20MHz=4 steps, 40MHz=8, 80MHz=16, 160MHz=32
+        int halfWidthSteps = Math.Max(4, channelWidthMhz / 5);
+        if (diff == 0) return 1.0;
+        if (diff < halfWidthSteps) return 0.75; // Co-channel overlap inside wide channel (40/80/160 MHz)
+        if (diff <= halfWidthSteps + 4) return 0.25; // Adjacent-channel skirt
+        return 0.0;
+    }
 
     internal static ChannelRecommendation RecommendChannel(
         IEnumerable<BssidChannelInfo> networks,
         string currentBand,
         int currentChannel,
-        string? excludeSelfSsid = null)
+        string? excludeSelfSsid = null,
+        int channelWidthMhz = 0)
     {
         var allOnBand = networks.Where(n => n.Band == currentBand).ToList();
         var interferers = string.IsNullOrEmpty(excludeSelfSsid)
@@ -193,51 +252,73 @@ internal static class WifiAdvisorLogic
             : allOnBand.Where(n => !string.Equals(n.Ssid, excludeSelfSsid, StringComparison.Ordinal)).ToList();
         int sameCount = currentChannel > 0 ? allOnBand.Count(n => n.Channel == currentChannel) : 0;
 
-        if (currentBand == "2.4 GHz")
+        int[]? candidates = currentBand switch
         {
-            var scores = new List<ChannelScore>();
-            foreach (int candidate in Channels24)
+            "2.4 GHz" => Channels24,
+            "5 GHz" => Channels5,
+            "6 GHz" => Channels6Psc,
+            _ => null
+        };
+        if (candidates is null)
+            return new ChannelRecommendation(currentBand, currentChannel, sameCount, currentChannel,
+                "Chưa xác định được băng tần để gợi ý kênh.");
+
+        int width = channelWidthMhz > 0 ? channelWidthMhz : (currentBand == "2.4 GHz" ? 20 : 80);
+        var scores = new List<ChannelScore>();
+        foreach (int candidate in candidates)
+        {
+            double score = 0;
+            foreach (var net in interferers)
             {
-                double score = 0;
-                foreach (var net in interferers)
-                {
-                    double w = SpectralOverlapWeight24(net.Channel - candidate);
-                    if (w > 0) score += SignalPercentToLinearPower(net.SignalPercent) * w;
-                }
-                int same = interferers.Count(n => n.Channel == candidate);
-                scores.Add(new ChannelScore(candidate, Math.Round(score, 1), same));
+                double w = SpectralOverlapWeight(net.Channel - candidate, currentBand, width);
+                if (w > 0) score += SignalPercentToLinearPower(net.SignalPercent) * w;
             }
-            var best = scores.OrderBy(s => s.InterferenceScore).ThenBy(s => s.SameChannelCount).First();
-            string advice = currentChannel == best.Channel && sameCount <= 2
-                ? $"Kênh {currentChannel} (2.4 GHz) đang tối ưu nhất theo trọng số RF (nhiễu {best.InterferenceScore:0.#}, {sameCount} trạm phát)."
-                : $"Kênh {currentChannel} (2.4 GHz) đang nhiễu ({sameCount} trạm). Thuật toán RF gợi ý đổi sang kênh {best.Channel} (điểm nhiễu thấp nhất: {best.InterferenceScore:0.#}, băng thông 20 MHz).";
-            return new ChannelRecommendation(currentBand, currentChannel, sameCount, best.Channel, advice, scores);
+            int same = interferers.Count(n => n.Channel == candidate);
+            // Compress linear power sum to intuitive 0..1000 RF interference index
+            double index = score <= 0 ? 0 : Math.Round(10.0 * Math.Log10(1.0 + score), 1);
+            scores.Add(new ChannelScore(candidate, index, same));
         }
 
-        if (currentBand == "5 GHz")
-        {
-            var scores = new List<ChannelScore>();
-            foreach (int candidate in Channels5)
-            {
-                double score = 0;
-                foreach (var net in interferers)
-                {
-                    int diff = Math.Abs(net.Channel - candidate);
-                    double w = diff == 0 ? 1.0 : (diff <= 4 ? 0.35 : 0.0);
-                    if (w > 0) score += SignalPercentToLinearPower(net.SignalPercent) * w;
-                }
-                int same = interferers.Count(n => n.Channel == candidate);
-                scores.Add(new ChannelScore(candidate, Math.Round(score, 1), same));
-            }
-            var best = scores.OrderBy(s => s.InterferenceScore).ThenBy(s => s.SameChannelCount).First();
-            string advice = currentChannel == best.Channel && sameCount <= 1
-                ? $"Kênh {currentChannel} (5 GHz) đang rất thoáng theo trọng số RF (điểm nhiễu {best.InterferenceScore:0.#}), phù hợp 80 MHz."
-                : $"Kênh {currentChannel} (5 GHz) có {sameCount} trạm. Thuật toán RF gợi ý chuyển sang kênh {best.Channel} (nhiễu {best.InterferenceScore:0.#}, băng thông 80 MHz) để tối đa tốc độ.";
-            return new ChannelRecommendation(currentBand, currentChannel, sameCount, best.Channel, advice, scores);
-        }
+        var best = scores.OrderBy(s => s.InterferenceScore).ThenBy(s => s.SameChannelCount).First();
+        string advice = currentChannel == best.Channel && sameCount <= 2
+            ? $"Kênh {currentChannel} ({currentBand}, {width} MHz) đang tối ưu nhất theo mô hình RF CCI+ACI (chỉ số nhiễu {best.InterferenceScore:0.#} dB)."
+            : $"Kênh {currentChannel} ({currentBand}) đang nhiễu ({sameCount} trạm). Mô hình RF CCI+ACI ({width} MHz) gợi ý chuyển sang kênh {best.Channel} (nhiễu thấp nhất: {best.InterferenceScore:0.#} dB).";
+        return new ChannelRecommendation(currentBand, currentChannel, sameCount, best.Channel, advice, scores);
+    }
 
-        return new ChannelRecommendation(currentBand, currentChannel, sameCount, currentChannel,
-            "Chưa xác định được băng tần để gợi ý kênh.");
+    internal static LinkQualityMetrics ComputeLinkQuality(
+        int signalPercent,
+        IEnumerable<BssidChannelInfo> sameBandInterferers,
+        int currentChannel,
+        string band,
+        LatencyStats? latency)
+    {
+        double rssi = SignalPercentToRssiDbm(signalPercent);
+        double intPower = 0;
+        foreach (var ap in sameBandInterferers)
+        {
+            double w = SpectralOverlapWeight(ap.Channel - currentChannel, band, band == "2.4 GHz" ? 20 : 80);
+            if (w > 0) intPower += SignalPercentToLinearPower(ap.SignalPercent) * w * 0.05;
+        }
+        double noiseFloor = Math.Round(-95.0 + 10.0 * Math.Log10(1.0 + intPower), 1);
+        double snr = Math.Round(Math.Max(0, rssi - noiseFloor), 1);
+
+        // ITU-T G.107 simplified E-Model R-Factor -> MOS (1.0 .. 4.5)
+        double rFactor = 93.2;
+        if (latency is not null)
+        {
+            double effectiveDelay = latency.AvgMs + latency.JitterMs * 2.0;
+            rFactor -= effectiveDelay * 0.024 + (effectiveDelay > 160 ? (effectiveDelay - 160) * 0.11 : 0);
+            rFactor -= latency.LossRate * 100.0 * 2.5;
+        }
+        if (snr < 25) rFactor -= (25 - snr) * 1.1;
+        rFactor = Math.Clamp(rFactor, 0, 100);
+        double mos = rFactor <= 0 ? 1.0 : Math.Round(Math.Clamp(1.0 + 0.035 * rFactor + 7e-6 * rFactor * (rFactor - 60) * (100 - rFactor), 1.0, 4.5), 2);
+
+        string grade = mos >= 4.1 ? "Xuất sắc (Họp/Game mượt)"
+            : (mos >= 3.6 ? "Tốt (Ổn định)"
+            : (mos >= 3.0 ? "Trung bình (Có thể giật nhẹ)" : "Kém (Dễ rớt cuộc họp)"));
+        return new LinkQualityMetrics(rssi, noiseFloor, snr, mos, grade);
     }
 
     internal static LatencyStats ComputeLatencyStats(int sent, IReadOnlyList<long> samples)
@@ -341,24 +422,54 @@ internal static class WifiAdvisorLogic
         return new ThreatAlert(false, "An toàn", "ARP Spoofing / MITM", $"Không phát hiện giả mạo MAC trong {entries.Count} mục bảng ARP.");
     }
 
-    internal static ThreatAlert DetectEvilTwin(string? connectedSsid, string? connectedSecurity, IReadOnlyList<(string Ssid, string Security, int Signal)> nearbyNetworks)
+    internal static ThreatAlert DetectEvilTwin(
+        string? connectedSsid,
+        string? connectedSecurity,
+        IReadOnlyList<(string Ssid, string Security, int Signal)> nearbyNetworks,
+        IReadOnlyList<BssidChannelInfo>? bssidDetails = null)
     {
         if (string.IsNullOrWhiteSpace(connectedSsid))
-            return new ThreatAlert(false, "An toàn", "Evil Twin AP", "Chưa kết nối Wi-Fi.");
+            return new ThreatAlert(false, "An toàn", "Evil Twin / Rogue AP", "Chưa kết nối Wi-Fi.");
 
         bool connSecure = !string.IsNullOrEmpty(connectedSecurity)
             && !connectedSecurity.Equals("Mở", StringComparison.OrdinalIgnoreCase)
             && !connectedSecurity.Contains("Open", StringComparison.OrdinalIgnoreCase);
 
         if (connSecure && nearbyNetworks.Any(n => string.Equals(n.Ssid, connectedSsid, StringComparison.Ordinal)
-            && (n.Security.Equals("Mở", StringComparison.OrdinalIgnoreCase) || n.Security.Contains("Open", StringComparison.OrdinalIgnoreCase))))
+            && (n.Security.Equals("Mở", StringComparison.OrdinalIgnoreCase)
+                || n.Security.Contains("Open", StringComparison.OrdinalIgnoreCase)
+                || n.Security.Contains("WEP", StringComparison.OrdinalIgnoreCase))))
         {
             return new ThreatAlert(true, "Nguy hiểm", "Nghi ngờ Wi-Fi giả mạo (Evil Twin)!",
-                $"Phát hiện trạm phát cùng tên \"{connectedSsid}\" nhưng không có mật khẩu (Mở/Open) đang phát song song!");
+                $"Phát hiện trạm phát cùng tên \"{connectedSsid}\" nhưng hạ cấp bảo mật xuống Mở/WEP đang phát song song!");
         }
 
-        return new ThreatAlert(false, "An toàn", "Evil Twin AP", $"Không phát hiện trạm phát giả mạo hạ cấp bảo mật cho \"{connectedSsid}\".");
+        // OUI vendor mismatch check across same-SSID BSSIDs (detects Rogue AP from foreign vendor/IoT board)
+        if (bssidDetails is not null)
+        {
+            var sameSsidBssids = bssidDetails
+                .Where(b => string.Equals(b.Ssid, connectedSsid, StringComparison.Ordinal))
+                .ToList();
+            if (sameSsidBssids.Count >= 2)
+            {
+                var vendors = sameSsidBssids
+                    .Select(b => LookupOuiVendor(b.Bssid))
+                    .Where(v => v != "Thiết bị mạng" && v != "Không rõ")
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                if (vendors.Count >= 2 && vendors.Any(v => v.Contains("Espressif") || v.Contains("MAC ngẫu nhiên")))
+                {
+                    return new ThreatAlert(true, "Cảnh báo", "Nghi ngờ Rogue AP (Khác hãng OUI)!",
+                        $"Cùng SSID \"{connectedSsid}\" nhưng phát từ các thiết bị khác hãng ({string.Join(", ", vendors)}) — kiểm tra nguy cơ trạm phát giả mạo!");
+                }
+            }
+        }
+
+        return new ThreatAlert(false, "An toàn", "Evil Twin / Rogue AP", $"Không phát hiện trạm phát giả mạo hoặc hạ cấp bảo mật cho \"{connectedSsid}\".");
     }
+
+    internal static string EscapePowerShellSingleQuote(string input) =>
+        (input ?? string.Empty).Replace("'", "''");
 
     internal static SecurityAuditReport EvaluateSecurity(
         bool isConnected,
