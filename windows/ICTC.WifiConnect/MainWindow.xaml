@@ -1,116 +1,221 @@
 <Window x:Class="ICTC.WifiConnect.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="ICTC WiFi Connect 0.5.0 Pro"
-        Width="1060" Height="710" MinWidth="860" MinHeight="600"
-        Background="{DynamicResource AppBg}"
+        Title="ICTC WiFi Connect PRO"
+        Width="1120" Height="740" MinWidth="920" MinHeight="640"
+        WindowStyle="None" ResizeMode="CanResizeWithGrip"
         WindowStartupLocation="CenterScreen"
+        Background="#06142A"
         FontFamily="Segoe UI"
         Icon="/Assets/app.ico">
+ <WindowChrome.WindowChrome>
+  <WindowChrome CaptionHeight="38" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+ </WindowChrome.WindowChrome>
+
  <Window.Resources>
-  <!-- Flat Modern Theme Tokens (Light default; toggled dynamically to Dark in code-behind) -->
-  <SolidColorBrush x:Key="AppBg" Color="#F6F8FA"/>
-  <SolidColorBrush x:Key="SidebarBg" Color="#FFFFFF"/>
-  <SolidColorBrush x:Key="CardBg" Color="#FFFFFF"/>
-  <SolidColorBrush x:Key="SubtleBg" Color="#F1F5F9"/>
-  <SolidColorBrush x:Key="BorderHairline" Color="#E2E8F0"/>
-  <SolidColorBrush x:Key="InkPrimary" Color="#0F172A"/>
-  <SolidColorBrush x:Key="InkMuted" Color="#64748B"/>
-  <SolidColorBrush x:Key="AccentBrush" Color="#0D9488"/>
-  <SolidColorBrush x:Key="AccentHover" Color="#0F766E"/>
-  <SolidColorBrush x:Key="AccentSoft" Color="#CCFBF1"/>
-  <SolidColorBrush x:Key="AccentInk" Color="#0F766E"/>
-  <SolidColorBrush x:Key="DangerBg" Color="#FEF2F2"/>
-  <SolidColorBrush x:Key="DangerInk" Color="#DC2626"/>
+  <!-- Deep Ocean Glass Pro Palette -->
+  <LinearGradientBrush x:Key="OceanBg" StartPoint="0,0" EndPoint="1,1">
+   <GradientStop Color="#06142A" Offset="0"/>
+   <GradientStop Color="#0B2552" Offset="0.48"/>
+   <GradientStop Color="#051329" Offset="1"/>
+  </LinearGradientBrush>
+
+  <LinearGradientBrush x:Key="GlassCardBg" StartPoint="0,0" EndPoint="0,1">
+   <GradientStop Color="#CC0E284E" Offset="0"/>
+   <GradientStop Color="#CC0A1F3F" Offset="1"/>
+  </LinearGradientBrush>
+
+  <LinearGradientBrush x:Key="PurpleKpiBg" StartPoint="0,0" EndPoint="1,1">
+   <GradientStop Color="#CC3A2D7C" Offset="0"/>
+   <GradientStop Color="#CC21275E" Offset="1"/>
+  </LinearGradientBrush>
+
+  <LinearGradientBrush x:Key="TealKpiBg" StartPoint="0,0" EndPoint="1,1">
+   <GradientStop Color="#CC0D3D56" Offset="0"/>
+   <GradientStop Color="#CC0A2844" Offset="1"/>
+  </LinearGradientBrush>
+
+  <LinearGradientBrush x:Key="ActiveNavBg" StartPoint="0,0" EndPoint="1,0">
+   <GradientStop Color="#22A7FF" Offset="0"/>
+   <GradientStop Color="#1268E6" Offset="1"/>
+  </LinearGradientBrush>
+
+  <LinearGradientBrush x:Key="CtaGradient" StartPoint="0,0" EndPoint="1,0">
+   <GradientStop Color="#1FD1F9" Offset="0"/>
+   <GradientStop Color="#3B82F6" Offset="0.52"/>
+   <GradientStop Color="#8B5CF6" Offset="1"/>
+  </LinearGradientBrush>
+
+  <LinearGradientBrush x:Key="LogoTileBg" StartPoint="0,0" EndPoint="1,1">
+   <GradientStop Color="#38BDF8" Offset="0"/>
+   <GradientStop Color="#0284C7" Offset="0.55"/>
+   <GradientStop Color="#1D4ED8" Offset="1"/>
+  </LinearGradientBrush>
+
+  <SolidColorBrush x:Key="GlassBorder" Color="#335DA9FF"/>
+  <SolidColorBrush x:Key="GlassInner" Color="#18FFFFFF"/>
+  <SolidColorBrush x:Key="InkPrimary" Color="#F8FAFC"/>
+  <SolidColorBrush x:Key="InkMuted" Color="#93B2D4"/>
+  <SolidColorBrush x:Key="CyanAccent" Color="#22D3EE"/>
+  <SolidColorBrush x:Key="EmeraldAccent" Color="#34D399"/>
+  <SolidColorBrush x:Key="DangerInk" Color="#FCA5A5"/>
 
   <Style TargetType="TextBlock">
-   <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+   <Setter Property="Foreground" Value="{StaticResource InkPrimary}"/>
    <Setter Property="TextWrapping" Value="Wrap"/>
    <Setter Property="FontSize" Value="12.5"/>
   </Style>
 
-  <Style x:Key="SectionTitle" TargetType="TextBlock">
-   <Setter Property="FontSize" Value="14"/>
-   <Setter Property="FontWeight" Value="SemiBold"/>
-   <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
-   <Setter Property="Margin" Value="0,0,0,3"/>
+  <Style x:Key="CardTitle" TargetType="TextBlock">
+   <Setter Property="FontSize" Value="15"/>
+   <Setter Property="FontWeight" Value="Bold"/>
+   <Setter Property="Foreground" Value="White"/>
   </Style>
 
   <Style x:Key="SubtleText" TargetType="TextBlock">
    <Setter Property="FontSize" Value="11.5"/>
-   <Setter Property="Foreground" Value="{DynamicResource InkMuted}"/>
-   <Setter Property="TextWrapping" Value="Wrap"/>
+   <Setter Property="Foreground" Value="{StaticResource InkMuted}"/>
   </Style>
 
-  <Style x:Key="KpiLabel" TargetType="TextBlock">
-   <Setter Property="FontSize" Value="10.5"/>
-   <Setter Property="FontWeight" Value="SemiBold"/>
-   <Setter Property="Foreground" Value="{DynamicResource InkMuted}"/>
+  <!-- Window Caption Buttons -->
+  <Style x:Key="CaptionBtn" TargetType="Button">
+   <Setter Property="Width" Value="42"/>
+   <Setter Property="Height" Value="34"/>
+   <Setter Property="Background" Value="Transparent"/>
+   <Setter Property="Foreground" Value="#CBD5E1"/>
+   <Setter Property="BorderThickness" Value="0"/>
+   <Setter Property="FontSize" Value="11"/>
+   <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="Bd" Background="{TemplateBinding Background}">
+       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#26FFFFFF"/><Setter Property="Foreground" Value="White"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
   </Style>
 
-  <Style x:Key="KpiValue" TargetType="TextBlock">
-   <Setter Property="FontSize" Value="20"/>
-   <Setter Property="FontWeight" Value="Bold"/>
-   <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
-   <Setter Property="Margin" Value="0,3,0,2"/>
-  </Style>
-
-  <!-- Flat Rounded Button -->
-  <Style x:Key="FlatButton" TargetType="Button">
-   <Setter Property="Background" Value="{DynamicResource SubtleBg}"/>
-   <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
-   <Setter Property="BorderBrush" Value="{DynamicResource BorderHairline}"/>
+  <!-- Glass Pill Button -->
+  <Style x:Key="GlassButton" TargetType="Button">
+   <Setter Property="Background" Value="#1E3A64"/>
+   <Setter Property="Foreground" Value="#F1F5F9"/>
+   <Setter Property="BorderBrush" Value="#4D6FB3FF"/>
    <Setter Property="BorderThickness" Value="1"/>
-   <Setter Property="Padding" Value="11,6"/>
-   <Setter Property="Margin" Value="0,0,6,6"/>
+   <Setter Property="Padding" Value="14,7"/>
+   <Setter Property="Margin" Value="0,0,8,6"/>
    <Setter Property="FontSize" Value="12"/>
    <Setter Property="FontWeight" Value="SemiBold"/>
    <Setter Property="Cursor" Value="Hand"/>
    <Setter Property="Template">
     <Setter.Value>
      <ControlTemplate TargetType="Button">
-      <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+      <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10" Padding="{TemplateBinding Padding}">
        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
       </Border>
       <ControlTemplate.Triggers>
-       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.86"/></Trigger>
-       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.72"/></Trigger>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#2A4E82"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.8"/></Trigger>
        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value="0.45"/></Trigger>
       </ControlTemplate.Triggers>
      </ControlTemplate>
     </Setter.Value>
    </Setter>
   </Style>
-  <Style TargetType="Button" BasedOn="{StaticResource FlatButton}"/>
+  <Style TargetType="Button" BasedOn="{StaticResource GlassButton}"/>
 
-  <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
-   <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+  <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource GlassButton}">
+   <Setter Property="Background" Value="{StaticResource ActiveNavBg}"/>
    <Setter Property="Foreground" Value="White"/>
    <Setter Property="BorderThickness" Value="0"/>
   </Style>
 
-  <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
-   <Setter Property="Background" Value="{DynamicResource DangerBg}"/>
-   <Setter Property="Foreground" Value="{DynamicResource DangerInk}"/>
-   <Setter Property="BorderBrush" Value="#FECACA"/>
+  <Style x:Key="CtaPillButton" TargetType="Button" BasedOn="{StaticResource GlassButton}">
+   <Setter Property="Background" Value="{StaticResource CtaGradient}"/>
+   <Setter Property="Foreground" Value="White"/>
+   <Setter Property="BorderThickness" Value="0"/>
+   <Setter Property="Padding" Value="18,11"/>
+   <Setter Property="FontSize" Value="14"/>
+   <Setter Property="FontWeight" Value="Bold"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="22" Padding="{TemplateBinding Padding}">
+       <Border.Effect>
+        <DropShadowEffect Color="#38BDF8" BlurRadius="16" ShadowDepth="0" Opacity="0.45"/>
+       </Border.Effect>
+       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.92"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.8"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value="0.45"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
   </Style>
 
-  <!-- Flat Rounded Inputs -->
+  <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource GlassButton}">
+   <Setter Property="Background" Value="#3D1728"/>
+   <Setter Property="Foreground" Value="#FCA5A5"/>
+   <Setter Property="BorderBrush" Value="#66F87171"/>
+  </Style>
+
+  <!-- Modern Pill ToggleSwitch (CheckBox) -->
+  <Style x:Key="ToggleSwitch" TargetType="CheckBox">
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="VerticalAlignment" Value="Center"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="CheckBox">
+      <Border x:Name="Track" Width="40" Height="21" CornerRadius="11" Background="#334E73" BorderBrush="#4D7FB8FF" BorderThickness="1">
+       <Ellipse x:Name="Thumb" Width="15" Height="15" Fill="White" HorizontalAlignment="Left" Margin="2,0,0,0"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsChecked" Value="True">
+        <Setter TargetName="Track" Property="Background" Value="#1DA1F2"/>
+        <Setter TargetName="Track" Property="BorderBrush" Value="#60D5FF"/>
+        <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
+        <Setter TargetName="Thumb" Property="Margin" Value="0,0,2,0"/>
+       </Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+
+  <!-- Glass Card -->
+  <Style x:Key="GlassCard" TargetType="Border">
+   <Setter Property="Background" Value="{StaticResource GlassCardBg}"/>
+   <Setter Property="BorderBrush" Value="{StaticResource GlassBorder}"/>
+   <Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="CornerRadius" Value="14"/>
+   <Setter Property="Padding" Value="16"/>
+   <Setter Property="Margin" Value="0,0,0,12"/>
+  </Style>
+
+  <!-- Glass Inputs -->
   <Style TargetType="TextBox">
-   <Setter Property="Background" Value="{DynamicResource CardBg}"/>
-   <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
-   <Setter Property="BorderBrush" Value="{DynamicResource BorderHairline}"/>
+   <Setter Property="Background" Value="#0A1B36"/>
+   <Setter Property="Foreground" Value="White"/>
+   <Setter Property="CaretBrush" Value="#22D3EE"/>
+   <Setter Property="BorderBrush" Value="#3D69A8"/>
    <Setter Property="BorderThickness" Value="1"/>
    <Setter Property="Padding" Value="9,6"/>
    <Setter Property="FontSize" Value="12.5"/>
    <Setter Property="Template">
     <Setter.Value>
      <ControlTemplate TargetType="TextBox">
-      <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7" Padding="2">
+      <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9" Padding="2">
        <ScrollViewer x:Name="PART_ContentHost" Margin="4,3"/>
       </Border>
       <ControlTemplate.Triggers>
-       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#22D3EE"/></Trigger>
       </ControlTemplate.Triggers>
      </ControlTemplate>
     </Setter.Value>
@@ -118,20 +223,21 @@
   </Style>
 
   <Style TargetType="PasswordBox">
-   <Setter Property="Background" Value="{DynamicResource CardBg}"/>
-   <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
-   <Setter Property="BorderBrush" Value="{DynamicResource BorderHairline}"/>
+   <Setter Property="Background" Value="#0A1B36"/>
+   <Setter Property="Foreground" Value="White"/>
+   <Setter Property="CaretBrush" Value="#22D3EE"/>
+   <Setter Property="BorderBrush" Value="#3D69A8"/>
    <Setter Property="BorderThickness" Value="1"/>
    <Setter Property="Padding" Value="9,6"/>
    <Setter Property="FontSize" Value="12.5"/>
    <Setter Property="Template">
     <Setter.Value>
      <ControlTemplate TargetType="PasswordBox">
-      <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7" Padding="2">
+      <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9" Padding="2">
        <ScrollViewer x:Name="PART_ContentHost" Margin="4,3"/>
       </Border>
       <ControlTemplate.Triggers>
-       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#22D3EE"/></Trigger>
       </ControlTemplate.Triggers>
      </ControlTemplate>
     </Setter.Value>
@@ -139,56 +245,49 @@
   </Style>
 
   <Style TargetType="CheckBox">
-   <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+   <Setter Property="Foreground" Value="#E2E8F0"/>
    <Setter Property="FontSize" Value="12"/>
    <Setter Property="VerticalContentAlignment" Value="Center"/>
   </Style>
 
   <Style TargetType="ListView">
-   <Setter Property="Background" Value="{DynamicResource CardBg}"/>
-   <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
-   <Setter Property="BorderBrush" Value="{DynamicResource BorderHairline}"/>
+   <Setter Property="Background" Value="#081A36"/>
+   <Setter Property="Foreground" Value="#F1F5F9"/>
+   <Setter Property="BorderBrush" Value="#2C4F82"/>
    <Setter Property="BorderThickness" Value="1"/>
    <Setter Property="FontSize" Value="12"/>
   </Style>
 
-  <!-- Flat Card & KPI Card -->
-  <Style x:Key="Card" TargetType="Border">
-   <Setter Property="Background" Value="{DynamicResource CardBg}"/>
-   <Setter Property="CornerRadius" Value="10"/>
-   <Setter Property="Padding" Value="14"/>
-   <Setter Property="Margin" Value="0,0,0,10"/>
-   <Setter Property="BorderBrush" Value="{DynamicResource BorderHairline}"/>
-   <Setter Property="BorderThickness" Value="1"/>
-  </Style>
-
-  <Style x:Key="KpiCard" TargetType="Border">
-   <Setter Property="Background" Value="{DynamicResource CardBg}"/>
-   <Setter Property="CornerRadius" Value="10"/>
-   <Setter Property="Padding" Value="12,10"/>
-   <Setter Property="BorderBrush" Value="{DynamicResource BorderHairline}"/>
-   <Setter Property="BorderThickness" Value="1"/>
-  </Style>
-
-  <!-- Flat Sidebar Nav Item -->
-  <Style TargetType="TabItem">
-   <Setter Property="FontSize" Value="12.5"/>
+  <Style TargetType="GridViewColumnHeader">
+   <Setter Property="Background" Value="#0D264C"/>
+   <Setter Property="Foreground" Value="#93B2D4"/>
+   <Setter Property="BorderBrush" Value="#254473"/>
+   <Setter Property="BorderThickness" Value="0,0,0,1"/>
+   <Setter Property="Padding" Value="10,7"/>
+   <Setter Property="FontSize" Value="11.5"/>
    <Setter Property="FontWeight" Value="SemiBold"/>
-   <Setter Property="Foreground" Value="{DynamicResource InkMuted}"/>
+   <Setter Property="HorizontalContentAlignment" Value="Left"/>
+  </Style>
+
+  <!-- Sidebar Pill TabItem -->
+  <Style TargetType="TabItem">
+   <Setter Property="FontSize" Value="13"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Foreground" Value="#B6CDE6"/>
    <Setter Property="Template">
     <Setter.Value>
      <ControlTemplate TargetType="TabItem">
-      <Border x:Name="ItemBorder" Background="Transparent" CornerRadius="8" Padding="11,9" Margin="0,0,0,4" Cursor="Hand">
+      <Border x:Name="ItemBorder" Background="Transparent" CornerRadius="18" Padding="14,10" Margin="0,0,0,6" Cursor="Hand">
        <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"/>
       </Border>
       <ControlTemplate.Triggers>
        <Trigger Property="IsMouseOver" Value="True">
-        <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource SubtleBg}"/>
-        <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+        <Setter TargetName="ItemBorder" Property="Background" Value="#1EFFFFFF"/>
+        <Setter Property="Foreground" Value="White"/>
        </Trigger>
        <Trigger Property="IsSelected" Value="True">
-        <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource AccentSoft}"/>
-        <Setter Property="Foreground" Value="{DynamicResource AccentInk}"/>
+        <Setter TargetName="ItemBorder" Property="Background" Value="{StaticResource ActiveNavBg}"/>
+        <Setter Property="Foreground" Value="White"/>
        </Trigger>
       </ControlTemplate.Triggers>
      </ControlTemplate>
@@ -208,33 +307,12 @@
         <ColumnDefinition Width="206"/>
         <ColumnDefinition Width="*"/>
        </Grid.ColumnDefinitions>
-       <!-- Sleek Flat Left Rail -->
-       <Border Grid.Column="0" Background="{DynamicResource SidebarBg}" BorderBrush="{DynamicResource BorderHairline}" BorderThickness="0,0,1,0" Padding="12,14">
-        <DockPanel>
-         <StackPanel DockPanel.Dock="Top" Margin="4,0,4,16">
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-           <Border Width="26" Height="26" CornerRadius="7" Background="{DynamicResource AccentBrush}" Margin="0,0,8,0">
-            <TextBlock Text="&#xE701;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-           </Border>
-           <StackPanel>
-            <TextBlock Text="ICTC WiFi" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}"/>
-            <TextBlock Text="0.5.0 Pro · Flat Suite" FontSize="10.5" Foreground="{DynamicResource InkMuted}"/>
-           </StackPanel>
-          </StackPanel>
-         </StackPanel>
-         <StackPanel DockPanel.Dock="Bottom" Margin="2,10,2,0">
-          <Border Background="{DynamicResource SubtleBg}" CornerRadius="8" Padding="9,7" Margin="0,0,0,8">
-           <StackPanel>
-            <TextBlock Text="TRẠNG THÁI WI-FI" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource InkMuted}"/>
-            <TextBlock x:Name="RailStatusHint" Text="Cục bộ · Không máy chủ" FontSize="11" Foreground="{DynamicResource InkPrimary}" Margin="0,2,0,0"/>
-           </StackPanel>
-          </Border>
-          <Button Content="Đổi giao diện Sáng / Tối" Click="ThemeToggle_Click" Margin="0" HorizontalContentAlignment="Center"/>
-         </StackPanel>
-         <StackPanel IsItemsHost="True" KeyboardNavigation.TabNavigation="Local"/>
-        </DockPanel>
+       <Border Grid.Column="0" Background="Transparent" Padding="14,6,12,12">
+        <StackPanel IsItemsHost="True" KeyboardNavigation.TabNavigation="Local"/>
        </Border>
-       <ContentPresenter Grid.Column="1" ContentSource="SelectedContent"/>
+       <Border Grid.Column="1" BorderBrush="#264C82" BorderThickness="1,0,0,0" Padding="18,4,18,10">
+        <ContentPresenter ContentSource="SelectedContent"/>
+       </Border>
       </Grid>
      </ControlTemplate>
     </Setter.Value>
@@ -242,123 +320,365 @@
   </Style>
  </Window.Resources>
 
- <Grid>
-  <Grid.RowDefinitions>
-   <RowDefinition Height="*"/>
-   <RowDefinition Height="Auto"/>
-  </Grid.RowDefinitions>
+ <!-- Main Ocean Glass Shell -->
+ <Grid Background="{StaticResource OceanBg}">
+  <!-- Ambient Glow Orbs -->
+  <Ellipse Width="520" Height="520" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-160,-110,0" IsHitTestVisible="False">
+   <Ellipse.Fill>
+    <RadialGradientBrush><GradientStop Color="#4422D3EE" Offset="0"/><GradientStop Color="#0022D3EE" Offset="1"/></RadialGradientBrush>
+   </Ellipse.Fill>
+  </Ellipse>
+  <Ellipse Width="460" Height="460" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="-130,0,0,-160" IsHitTestVisible="False">
+   <Ellipse.Fill>
+    <RadialGradientBrush><GradientStop Color="#441D4ED8" Offset="0"/><GradientStop Color="#001D4ED8" Offset="1"/></RadialGradientBrush>
+   </Ellipse.Fill>
+  </Ellipse>
 
-  <TabControl Grid.Row="0">
-   <!-- TAB 1: TỔNG QUAN & RF (DEFAULT) -->
-   <TabItem>
-    <TabItem.Header>
-     <StackPanel Orientation="Horizontal">
-      <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="14" Margin="0,0,9,0" VerticalAlignment="Center"/>
-      <TextBlock Text="Tổng quan &amp; RF" VerticalAlignment="Center"/>
+  <Grid>
+   <Grid.RowDefinitions>
+    <RowDefinition Height="36"/>
+    <RowDefinition Height="Auto"/>
+    <RowDefinition Height="*"/>
+    <RowDefinition Height="44"/>
+   </Grid.RowDefinitions>
+
+   <!-- Row 0: Custom Frameless Title Bar -->
+   <Border Grid.Row="0" Background="#40040E21" BorderBrush="#1FFFFFFF" BorderThickness="0,0,0,1">
+    <DockPanel>
+     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+      <Button Style="{StaticResource CaptionBtn}" Content="&#xE921;" FontFamily="Segoe MDL2 Assets" Click="Minimize_Click" ToolTip="Thu nhỏ"/>
+      <Button Style="{StaticResource CaptionBtn}" Content="&#xE922;" FontFamily="Segoe MDL2 Assets" Click="Maximize_Click" ToolTip="Phóng to"/>
+      <Button Style="{StaticResource CaptionBtn}" Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" Click="Close_Click" ToolTip="Đóng"/>
      </StackPanel>
-    </TabItem.Header>
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14,12">
-     <StackPanel>
-      <!-- Top Header Strip -->
-      <DockPanel Margin="0,0,0,10">
-       <Border DockPanel.Dock="Right" Background="{DynamicResource AccentSoft}" CornerRadius="999" Padding="12,5" VerticalAlignment="Center">
-        <TextBlock x:Name="ConnectionPillText" Text="Đang kiểm tra Wi-Fi…" Foreground="{DynamicResource AccentInk}" FontSize="11.5" FontWeight="SemiBold" TextWrapping="NoWrap"/>
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+      <TextBlock Text="&#xE701;" FontFamily="Segoe MDL2 Assets" Foreground="#38BDF8" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
+      <TextBlock Text="ICTC WiFi Connect PRO" Foreground="#E2E8F0" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+     </StackPanel>
+    </DockPanel>
+   </Border>
+
+   <!-- Row 1: Hero Brand Header + Vector Laptop/Phone Glow Illustration -->
+   <Grid Grid.Row="1" Margin="18,12,18,10">
+    <Grid.ColumnDefinitions>
+     <ColumnDefinition Width="*"/>
+     <ColumnDefinition Width="Auto"/>
+    </Grid.ColumnDefinitions>
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+     <Border Width="50" Height="50" CornerRadius="14" Background="{StaticResource LogoTileBg}" Margin="0,0,14,0">
+      <Border.Effect>
+       <DropShadowEffect Color="#38BDF8" BlurRadius="18" ShadowDepth="0" Opacity="0.5"/>
+      </Border.Effect>
+      <TextBlock Text="&#xE701;" FontFamily="Segoe MDL2 Assets" FontSize="24" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Border>
+     <StackPanel VerticalAlignment="Center">
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+       <TextBlock Text="ICTC WiFi CONNECT" FontSize="23" FontWeight="Bold" Foreground="White"/>
+       <Border CornerRadius="10" Padding="9,2" Margin="10,0,0,0" VerticalAlignment="Center">
+        <Border.Background>
+         <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+          <GradientStop Color="#22D3EE" Offset="0"/><GradientStop Color="#06B6D4" Offset="1"/>
+         </LinearGradientBrush>
+        </Border.Background>
+        <TextBlock Text="PRO" FontSize="12" FontWeight="ExtraBold" Foreground="#042436"/>
        </Border>
-       <StackPanel>
-        <TextBlock Text="Tổng quan kết nối &amp; Phân tích phổ RF" FontSize="17" FontWeight="Bold"/>
-        <TextBlock Text="Theo dõi sóng trực tiếp, phổ kênh 2.4/5 GHz, đo Jitter RFC 3550 và bản đồ sóng từng phòng." Style="{StaticResource SubtleText}"/>
+      </StackPanel>
+      <TextBlock Text="Quản lý Wi-Fi · Chẩn đoán &amp; tối ưu tốc độ · Bảo mật kết nối · Chia sẻ đa thiết bị" Foreground="#A5C3E6" FontSize="12.5" Margin="0,2,0,0"/>
+     </StackPanel>
+    </StackPanel>
+
+    <!-- Pure Vector Laptop + Phone Glow Illustration (matches mockup top-right) -->
+    <Canvas Grid.Column="1" Width="210" Height="68" VerticalAlignment="Center" IsHitTestVisible="False">
+     <Ellipse Width="180" Height="44" Canvas.Left="16" Canvas.Top="24" Stroke="#5522D3EE" StrokeThickness="2">
+      <Ellipse.Fill>
+       <RadialGradientBrush><GradientStop Color="#5522D3EE" Offset="0"/><GradientStop Color="#0022D3EE" Offset="1"/></RadialGradientBrush>
+      </Ellipse.Fill>
+     </Ellipse>
+     <!-- Laptop screen -->
+     <Border Width="86" Height="54" Canvas.Left="54" Canvas.Top="2" CornerRadius="6" Background="#0F2D5C" BorderBrush="#60A5FA" BorderThickness="1.5">
+      <TextBlock Text="&#xE701;" FontFamily="Segoe MDL2 Assets" FontSize="24" Foreground="#38BDF8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Border>
+     <!-- Laptop base -->
+     <Border Width="106" Height="7" Canvas.Left="44" Canvas.Top="55" CornerRadius="3" Background="#60A5FA"/>
+     <!-- Smartphone -->
+     <Border Width="34" Height="54" Canvas.Left="132" Canvas.Top="10" CornerRadius="6" Background="#0A2246" BorderBrush="#38BDF8" BorderThickness="1.5">
+      <TextBlock Text="&#xE8EA;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#38BDF8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Border>
+    </Canvas>
+   </Grid>
+
+   <!-- Row 2: 7-Tab Main Navigation -->
+   <TabControl x:Name="MainTabs" Grid.Row="2">
+    <!-- TAB 0: TRANG CHỦ (EXACT MOCKUP LAYOUT) -->
+    <TabItem>
+     <TabItem.Header>
+      <StackPanel Orientation="Horizontal">
+       <TextBlock Text="&#xE80F;" FontFamily="Segoe MDL2 Assets" FontSize="15" Margin="0,0,10,0" VerticalAlignment="Center"/>
+       <TextBlock Text="Trang chủ" VerticalAlignment="Center"/>
+      </StackPanel>
+     </TabItem.Header>
+     <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel>
+       <!-- Greeting Banner -->
+       <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+        <Border Width="3.5" CornerRadius="2" Background="{StaticResource CyanAccent}" Margin="0,2,12,2"/>
+        <StackPanel>
+         <TextBlock x:Name="GreetingTitle" Text="Xin chào!" FontSize="20" FontWeight="Bold" Foreground="White"/>
+         <TextBlock Text="ICTC WiFi Connect PRO giúp bạn quản lý, kết nối và tối ưu Wi-Fi an toàn, ổn định hơn." Foreground="#9BC0E6" FontSize="12.5" Margin="0,2,0,0"/>
+        </StackPanel>
        </StackPanel>
-      </DockPanel>
 
-      <!-- 4 Compact Flat KPI Tiles -->
-      <UniformGrid Columns="4" Margin="0,0,0,10">
-       <Border Style="{StaticResource KpiCard}" Margin="0,0,8,0">
-        <StackPanel>
-         <TextBlock Text="TÍN HIỆU WI-FI" Style="{StaticResource KpiLabel}"/>
-         <TextBlock x:Name="KpiSignalText" Text="—" Style="{StaticResource KpiValue}"/>
-         <ProgressBar x:Name="KpiSignalBar" Height="5" Minimum="0" Maximum="100" Value="0" Foreground="#0D9488" Background="{DynamicResource SubtleBg}" BorderThickness="0"/>
-        </StackPanel>
-       </Border>
-       <Border Style="{StaticResource KpiCard}" Margin="0,0,8,0">
-        <StackPanel>
-         <TextBlock Text="TỐC ĐỘ &amp; BĂNG TẦN" Style="{StaticResource KpiLabel}"/>
-         <TextBlock x:Name="KpiSpeedText" Text="—" Style="{StaticResource KpiValue}"/>
-         <TextBlock x:Name="KpiBandText" Text="Chưa đo" Style="{StaticResource SubtleText}"/>
-        </StackPanel>
-       </Border>
-       <Border Style="{StaticResource KpiCard}" Margin="0,0,8,0">
-        <StackPanel>
-         <TextBlock Text="ĐỘ ỔN ĐỊNH (RFC 3550)" Style="{StaticResource KpiLabel}"/>
-         <TextBlock x:Name="KpiLatencyText" Text="—" Style="{StaticResource KpiValue}"/>
-         <TextBlock x:Name="KpiJitterText" Text="Ping · Jitter" Style="{StaticResource SubtleText}"/>
-        </StackPanel>
-       </Border>
-       <Border Style="{StaticResource KpiCard}">
-        <StackPanel>
-         <TextBlock Text="BẢO MẬT CÔNG CỘNG" Style="{StaticResource KpiLabel}"/>
-         <TextBlock x:Name="KpiSecurityText" Text="—/5" Style="{StaticResource KpiValue}"/>
-         <TextBlock x:Name="KpiThreatText" Text="ARP &amp; Evil Twin" Style="{StaticResource SubtleText}"/>
-        </StackPanel>
-       </Border>
-      </UniformGrid>
-
-      <!-- 2-Column Bento Grid -->
-      <Grid>
-       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="1.15*"/>
-        <ColumnDefinition Width="10"/>
-        <ColumnDefinition Width="0.85*"/>
-       </Grid.ColumnDefinitions>
-
-       <!-- Left Column: Charts + Diagnostics -->
-       <StackPanel Grid.Column="0">
-        <Border Style="{StaticResource Card}">
-         <StackPanel>
-          <DockPanel Margin="0,0,0,8">
-           <WrapPanel DockPanel.Dock="Right">
-            <Button x:Name="LiveToggleButton" Content="Bật Live (2s)" Click="LiveToggle_Click" Margin="0,0,6,0"/>
-            <Button x:Name="DiagnoseButton" Content="Chẩn đoán RF" Click="Diagnose_Click" Style="{StaticResource PrimaryButton}" Margin="0"/>
-           </WrapPanel>
-           <TextBlock Text="Phổ kênh RF &amp; Độ trễ trực tiếp" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
-          </DockPanel>
-          <CheckBox x:Name="DualHopCheck" Content="Đo kèm Internet (1.1.1.1) phân tách lỗi Wi-Fi nhà vs cáp quang VNPT" IsChecked="True" Margin="0,0,0,8"/>
-          <Border Background="{DynamicResource SubtleBg}" CornerRadius="8" Padding="9" Margin="0,0,0,8">
-           <StackPanel>
-            <TextBlock x:Name="ChannelChartTitle" Text="Phổ kênh Wi-Fi (Trọng số RF CCI+ACI)" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource InkMuted}" Margin="0,0,0,4"/>
-            <Canvas x:Name="ChannelChartCanvas" Height="105" ClipToBounds="True"/>
-           </StackPanel>
+       <!-- 4 Vibrant Glass KPI Cards -->
+       <UniformGrid Columns="4" Margin="0,0,0,14">
+        <!-- KPI 1: Mạng đã lưu -->
+        <Border Background="{StaticResource TealKpiBg}" BorderBrush="{StaticResource GlassBorder}" BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,0,10,0" Cursor="Hand" MouseLeftButtonUp="KpiSaved_Click">
+         <DockPanel>
+          <TextBlock DockPanel.Dock="Right" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="#93B2D4" VerticalAlignment="Center"/>
+          <Border DockPanel.Dock="Left" Width="38" Height="38" CornerRadius="19" Background="#2810B981" Margin="0,0,12,0">
+           <TextBlock Text="&#xE701;" FontFamily="Segoe MDL2 Assets" FontSize="17" Foreground="#34D399" HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
-          <Border Background="{DynamicResource SubtleBg}" CornerRadius="8" Padding="9" Margin="0,0,0,8">
-           <StackPanel>
-            <TextBlock x:Name="LatencyChartTitle" Text="Sparkline độ trễ tới Modem (ms)" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource InkMuted}" Margin="0,0,0,4"/>
-            <Canvas x:Name="LatencyChartCanvas" Height="95" ClipToBounds="True"/>
-           </StackPanel>
-          </Border>
-          <TextBlock x:Name="DiagSummary" Text="Bấm Chẩn đoán RF để quét phổ kênh, đo Jitter RFC 3550 và phân tách lỗi." FontWeight="SemiBold" Margin="0,0,0,4"/>
-          <TextBlock x:Name="DiagFindings" Text="" Style="{StaticResource SubtleText}"/>
-         </StackPanel>
+          <StackPanel VerticalAlignment="Center">
+           <TextBlock Text="Mạng đã lưu" FontSize="11.5" Foreground="#B6CDE6"/>
+           <TextBlock x:Name="HomeKpiSaved" Text="0" FontSize="20" FontWeight="Bold" Foreground="White"/>
+          </StackPanel>
+         </DockPanel>
         </Border>
-       </StackPanel>
+        <!-- KPI 2: Thiết bị đã kết nối -->
+        <Border Background="{StaticResource GlassCardBg}" BorderBrush="{StaticResource GlassBorder}" BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,0,10,0" Cursor="Hand" MouseLeftButtonUp="KpiDevices_Click">
+         <DockPanel>
+          <TextBlock DockPanel.Dock="Right" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="#93B2D4" VerticalAlignment="Center"/>
+          <Border DockPanel.Dock="Left" Width="38" Height="38" CornerRadius="19" Background="#333B82F6" Margin="0,0,12,0">
+           <TextBlock Text="&#xE977;" FontFamily="Segoe MDL2 Assets" FontSize="17" Foreground="#60A5FA" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <StackPanel VerticalAlignment="Center">
+           <TextBlock Text="Thiết bị đã kết nối" FontSize="11.5" Foreground="#B6CDE6"/>
+           <TextBlock x:Name="HomeKpiDevices" Text="0" FontSize="20" FontWeight="Bold" Foreground="White"/>
+          </StackPanel>
+         </DockPanel>
+        </Border>
+        <!-- KPI 3: Tốc độ hiện tại (Purple tint) -->
+        <Border Background="{StaticResource PurpleKpiBg}" BorderBrush="#4D8B5CF6" BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,0,10,0" Cursor="Hand" MouseLeftButtonUp="KpiSpeed_Click">
+         <DockPanel>
+          <TextBlock DockPanel.Dock="Right" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="#C4B5FD" VerticalAlignment="Center"/>
+          <Border DockPanel.Dock="Left" Width="38" Height="38" CornerRadius="19" Background="#448B5CF6" Margin="0,0,12,0">
+           <TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="17" Foreground="#DDD6FE" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <StackPanel VerticalAlignment="Center">
+           <TextBlock Text="Tốc độ hiện tại" FontSize="11.5" Foreground="#DDD6FE"/>
+           <TextBlock x:Name="HomeKpiSpeed" Text="— Mbps" FontSize="19" FontWeight="Bold" Foreground="White"/>
+          </StackPanel>
+         </DockPanel>
+        </Border>
+        <!-- KPI 4: Trạng thái bảo mật -->
+        <Border Background="{StaticResource TealKpiBg}" BorderBrush="{StaticResource GlassBorder}" BorderThickness="1" CornerRadius="14" Padding="14,12" Cursor="Hand" MouseLeftButtonUp="KpiSecurity_Click">
+         <DockPanel>
+          <TextBlock DockPanel.Dock="Right" Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="#93B2D4" VerticalAlignment="Center"/>
+          <Border DockPanel.Dock="Left" Width="38" Height="38" CornerRadius="19" Background="#2814B8A6" Margin="0,0,12,0">
+           <TextBlock Text="&#xE83D;" FontFamily="Segoe MDL2 Assets" FontSize="17" Foreground="#2DD4BF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <StackPanel VerticalAlignment="Center">
+           <TextBlock Text="Trạng thái bảo mật" FontSize="11.5" Foreground="#B6CDE6"/>
+           <TextBlock x:Name="HomeKpiSecurity" Text="✓ An toàn" FontSize="17" FontWeight="Bold" Foreground="#34D399"/>
+          </StackPanel>
+         </DockPanel>
+        </Border>
+       </UniformGrid>
 
-       <!-- Right Column: Room Heatmap Logger + Speed + Export -->
-       <StackPanel Grid.Column="2">
-        <Border Style="{StaticResource Card}">
+       <!-- Main Home 2-Column Bento -->
+       <Grid>
+        <Grid.ColumnDefinitions>
+         <ColumnDefinition Width="1.45*"/>
+         <ColumnDefinition Width="14"/>
+         <ColumnDefinition Width="0.85*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Left Card: Mạng quanh đây -->
+        <Border Grid.Column="0" Style="{StaticResource GlassCard}">
          <StackPanel>
-          <TextBlock Text="Đo sóng từng phòng (Mesh Heatmap)" Style="{StaticResource SectionTitle}"/>
-          <TextBlock Text="Ghi lại sóng &amp; ping ở từng vị trí (Nhà trước, Nhà sau, Phòng ngủ) để tìm vùng lõm sóng và vị trí đặt cục Mesh." Style="{StaticResource SubtleText}" Margin="0,0,0,8"/>
-          <Grid Margin="0,0,0,8">
-           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-           <TextBox x:Name="RoomNameInput" Text="Phòng khách" Margin="0,0,6,0"/>
-           <Button Grid.Column="1" x:Name="RecordRoomButton" Content="Ghi điểm đo" Click="RecordRoom_Click" Style="{StaticResource PrimaryButton}" Margin="0"/>
-          </Grid>
-          <ListView x:Name="RoomList" Height="135" Margin="0,0,0,8">
+          <DockPanel Margin="0,0,0,10">
+           <Button DockPanel.Dock="Right" Content="↻ Quét lại" Click="Scan_Click" Padding="12,5" Margin="0" VerticalAlignment="Center"/>
+           <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE701;" FontFamily="Segoe MDL2 Assets" FontSize="18" Foreground="#38BDF8" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <StackPanel>
+             <TextBlock Text="Mạng quanh đây" Style="{StaticResource CardTitle}"/>
+             <TextBlock Text="Danh sách mạng Wi-Fi khả dụng (Windows quét)." Style="{StaticResource SubtleText}"/>
+            </StackPanel>
+           </StackPanel>
+          </DockPanel>
+
+          <ListView x:Name="HomeNetworks" Height="236" Margin="0,0,0,12" MouseDoubleClick="HomeNetworks_DoubleClick">
+           <ListView.ItemContainerStyle>
+            <Style TargetType="ListViewItem">
+             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+             <Setter Property="Padding" Value="6,6"/>
+             <Setter Property="Background" Value="Transparent"/>
+             <Setter Property="BorderThickness" Value="0,0,0,1"/>
+             <Setter Property="BorderBrush" Value="#1FFFFFFF"/>
+             <Style.Triggers>
+              <DataTrigger Binding="{Binding IsConnected}" Value="True">
+               <Setter Property="Background" Value="#CC1565D8"/>
+              </DataTrigger>
+             </Style.Triggers>
+            </Style>
+           </ListView.ItemContainerStyle>
            <ListView.View>
             <GridView>
-             <GridViewColumn Header="Phòng" Width="95" DisplayMemberBinding="{Binding RoomName}"/>
-             <GridViewColumn Header="Sóng" Width="48" DisplayMemberBinding="{Binding SignalPercent}"/>
-             <GridViewColumn Header="Kênh" Width="44" DisplayMemberBinding="{Binding Channel}"/>
-             <GridViewColumn Header="Ping" Width="48" DisplayMemberBinding="{Binding PingMs}"/>
-             <GridViewColumn Header="Đánh giá" Width="95" DisplayMemberBinding="{Binding Rating}"/>
+             <GridViewColumn Header="Tên mạng" Width="175">
+              <GridViewColumn.CellTemplate>
+               <DataTemplate>
+                <StackPanel Orientation="Horizontal">
+                 <TextBlock Text="&#xE701;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#38BDF8" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                 <TextBlock Text="{Binding Ssid}" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
+                </StackPanel>
+               </DataTemplate>
+              </GridViewColumn.CellTemplate>
+             </GridViewColumn>
+             <GridViewColumn Header="Tín hiệu" Width="78">
+              <GridViewColumn.CellTemplate>
+               <DataTemplate>
+                <TextBlock Text="{Binding Signal}" Foreground="#34D399" FontWeight="SemiBold" VerticalAlignment="Center"/>
+               </DataTemplate>
+              </GridViewColumn.CellTemplate>
+             </GridViewColumn>
+             <GridViewColumn Header="Bảo mật" Width="95">
+              <GridViewColumn.CellTemplate>
+               <DataTemplate>
+                <StackPanel Orientation="Horizontal">
+                 <TextBlock Text="{Binding SecurityGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="#93B2D4" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                 <TextBlock Text="{Binding Security}" Foreground="#E2E8F0" VerticalAlignment="Center"/>
+                </StackPanel>
+               </DataTemplate>
+              </GridViewColumn.CellTemplate>
+             </GridViewColumn>
+             <GridViewColumn Header="Hành động" Width="118">
+              <GridViewColumn.CellTemplate>
+               <DataTemplate>
+                <Button Content="{Binding ActionLabel}" Tag="{Binding Ssid}" Click="HomeQuickConnect_Click" Padding="10,4" Margin="0" FontSize="11.5">
+                 <Button.Style>
+                  <Style TargetType="Button" BasedOn="{StaticResource GlassButton}">
+                   <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                     <Setter Property="Background" Value="#22A7FF"/>
+                     <Setter Property="Foreground" Value="White"/>
+                     <Setter Property="BorderThickness" Value="0"/>
+                    </DataTrigger>
+                   </Style.Triggers>
+                  </Style>
+                 </Button.Style>
+                </Button>
+               </DataTemplate>
+              </GridViewColumn.CellTemplate>
+             </GridViewColumn>
+            </GridView>
+           </ListView.View>
+          </ListView>
+
+          <UniformGrid Columns="2">
+           <Button Content="+ Làm mới danh sách" Click="Scan_Click" Margin="0,0,8,0" Padding="12,9"/>
+           <Button Content="Ngắt kết nối Wi-Fi" Click="Disconnect_Click" Margin="8,0,0,0" Padding="12,9"/>
+          </UniformGrid>
+         </StackPanel>
+        </Border>
+
+        <!-- Right Column: Quick Optimize CTA + Priority Quick Toggles -->
+        <StackPanel Grid.Column="2">
+         <Border Style="{StaticResource GlassCard}">
+          <StackPanel>
+           <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+            <TextBlock Text="&#xE945;" FontFamily="Segoe MDL2 Assets" FontSize="17" Foreground="#38BDF8" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <TextBlock Text="Tối ưu kết nối nhanh" Style="{StaticResource CardTitle}"/>
+           </StackPanel>
+           <TextBlock Text="Một chạm để cải thiện tốc độ và độ ổn định." Style="{StaticResource SubtleText}" Margin="0,0,0,14"/>
+           <Button Content="🚀 Tối ưu ngay" Click="Boost_Click" Style="{StaticResource CtaPillButton}" Margin="0" HorizontalAlignment="Stretch"/>
+          </StackPanel>
+         </Border>
+
+         <Border Style="{StaticResource GlassCard}">
+          <StackPanel>
+           <DockPanel Margin="0,0,0,4">
+            <Button DockPanel.Dock="Right" Content="&#xE70F;" FontFamily="Segoe MDL2 Assets" Click="GoManageTab_Click" Padding="7,5" Margin="0" ToolTip="Sắp xếp chi tiết"/>
+            <StackPanel Orientation="Horizontal">
+             <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="#38BDF8" VerticalAlignment="Center" Margin="0,0,8,0"/>
+             <TextBlock Text="Cấu hình ưu tiên kết nối" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
+            </StackPanel>
+           </DockPanel>
+           <TextBlock Text="Sắp xếp thứ tự mạng được ưu tiên tự động kết nối." Style="{StaticResource SubtleText}" Margin="0,0,0,10"/>
+           <ItemsControl x:Name="HomePriorityItems">
+            <ItemsControl.ItemTemplate>
+             <DataTemplate>
+              <Border BorderBrush="#1FFFFFFF" BorderThickness="0,0,0,1" Padding="2,7">
+               <DockPanel>
+                <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="True" Tag="{Binding Name}" Checked="HomePriorityToggle_Changed" Unchecked="HomePriorityToggle_Changed"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                 <TextBlock Text="⋮⋮" Foreground="#6483A8" FontSize="12" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                 <TextBlock Text="{Binding PriorityLabel}" Foreground="#38BDF8" FontWeight="Bold" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                 <TextBlock Text="{Binding Name}" Foreground="White" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="150" VerticalAlignment="Center"/>
+                </StackPanel>
+               </DockPanel>
+              </Border>
+             </DataTemplate>
+            </ItemsControl.ItemTemplate>
+           </ItemsControl>
+          </StackPanel>
+         </Border>
+        </StackPanel>
+       </Grid>
+      </StackPanel>
+     </ScrollViewer>
+    </TabItem>
+
+    <!-- TAB 1: QUẢN LÝ WI-FI (Sóng + Ưu tiên + Đo phòng Mesh) -->
+    <TabItem>
+     <TabItem.Header>
+      <StackPanel Orientation="Horizontal">
+       <TextBlock Text="&#xE701;" FontFamily="Segoe MDL2 Assets" FontSize="15" Margin="0,0,10,0" VerticalAlignment="Center"/>
+       <TextBlock Text="Quản lý Wi-Fi" VerticalAlignment="Center"/>
+      </StackPanel>
+     </TabItem.Header>
+     <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel>
+       <TextBlock Text="Quản lý Wi-Fi, Thứ tự ưu tiên &amp; Đo sóng từng phòng" FontSize="18" FontWeight="Bold" Margin="0,0,0,2"/>
+       <TextBlock Text="Sắp xếp thứ tự #1 → #N, bật/tắt tự kết nối và lập bảng đo sóng Mesh giữa nhà trước &amp; nhà sau." Style="{StaticResource SubtleText}" Margin="0,0,0,12"/>
+       <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <Border Grid.Column="0" Style="{StaticResource GlassCard}">
+         <StackPanel>
+          <TextBlock Text="Cấu hình đã lưu &amp; Thứ tự ưu tiên" Style="{StaticResource CardTitle}" Margin="0,0,0,8"/>
+          <ListView x:Name="ProfileList" Height="270" Margin="0,0,0,10">
+           <ListView.View>
+            <GridView>
+             <GridViewColumn Header="#" Width="54" DisplayMemberBinding="{Binding PriorityLabel}"/>
+             <GridViewColumn Header="Tên cấu hình" Width="300" DisplayMemberBinding="{Binding Name}"/>
+            </GridView>
+           </ListView.View>
+          </ListView>
+          <WrapPanel>
+           <Button Content="Ưu tiên #1" Click="ProfileTop_Click" Style="{StaticResource PrimaryButton}"/>
+           <Button Content="Lên" Click="ProfileUp_Click"/>
+           <Button Content="Xuống" Click="ProfileDown_Click"/>
+           <Button Content="Tự nối: Bật" Click="ProfileAutoOn_Click"/>
+           <Button Content="Tự nối: Tắt" Click="ProfileAutoOff_Click"/>
+           <Button Content="Làm mới" Click="Profiles_Click"/>
+           <Button Content="Xóa" Click="Forget_Click" Style="{StaticResource DangerButton}"/>
+          </WrapPanel>
+         </StackPanel>
+        </Border>
+        <Border Grid.Column="2" Style="{StaticResource GlassCard}">
+         <StackPanel>
+          <TextBlock Text="Đo sóng từng phòng (Mesh Heatmap)" Style="{StaticResource CardTitle}" Margin="0,0,0,4"/>
+          <TextBlock Text="Ghi lại sóng &amp; ping tại từng phòng để tìm vùng lõm sóng và đặt cục Mesh VNPT." Style="{StaticResource SubtleText}" Margin="0,0,0,8"/>
+          <Grid Margin="0,0,0,8">
+           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+           <TextBox x:Name="RoomNameInput" Text="Phòng khách" Margin="0,0,8,0"/>
+           <Button Grid.Column="1" x:Name="RecordRoomButton" Content="Ghi điểm đo" Click="RecordRoom_Click" Style="{StaticResource PrimaryButton}" Margin="0"/>
+          </Grid>
+          <ListView x:Name="RoomList" Height="218" Margin="0,0,0,10">
+           <ListView.View>
+            <GridView>
+             <GridViewColumn Header="Phòng" Width="96" DisplayMemberBinding="{Binding RoomName}"/>
+             <GridViewColumn Header="Sóng" Width="50" DisplayMemberBinding="{Binding SignalPercent}"/>
+             <GridViewColumn Header="Kênh" Width="46" DisplayMemberBinding="{Binding Channel}"/>
+             <GridViewColumn Header="Ping" Width="50" DisplayMemberBinding="{Binding PingMs}"/>
+             <GridViewColumn Header="Đánh giá" Width="105" DisplayMemberBinding="{Binding Rating}"/>
             </GridView>
            </ListView.View>
           </ListView>
@@ -368,257 +688,47 @@
           </WrapPanel>
          </StackPanel>
         </Border>
+       </Grid>
+      </StackPanel>
+     </ScrollViewer>
+    </TabItem>
 
-        <Border Style="{StaticResource Card}">
+    <!-- TAB 2: CHIA SẺ WI-FI (Bluetooth 2 chiều + QR + Kho mã hóa AES-256-GCM) -->
+    <TabItem>
+     <TabItem.Header>
+      <StackPanel Orientation="Horizontal">
+       <TextBlock Text="&#xE72D;" FontFamily="Segoe MDL2 Assets" FontSize="15" Margin="0,0,10,0" VerticalAlignment="Center"/>
+       <TextBlock Text="Chia sẻ Wi-Fi" VerticalAlignment="Center"/>
+      </StackPanel>
+     </TabItem.Header>
+     <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel>
+       <TextBlock Text="Chia sẻ Wi-Fi Bluetooth/QR &amp; Kho mã hóa AES-256-GCM" FontSize="18" FontWeight="Bold" Margin="0,0,0,2"/>
+       <TextBlock Text="Đồng bộ cấu hình WPA2 bảo mật giữa Windows &amp; Android, tạo QR cục bộ hoặc lưu kho .ictcvault." Style="{StaticResource SubtleText}" Margin="0,0,0,12"/>
+       <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="1.05*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="0.95*"/></Grid.ColumnDefinitions>
+        <Border Grid.Column="0" Style="{StaticResource GlassCard}">
          <StackPanel>
-          <TextBlock Text="Kiểm tra nhanh nội bộ" Style="{StaticResource SectionTitle}"/>
-          <TextBlock x:Name="LinkInfo" Text="Đang đọc tốc độ adapter…" Style="{StaticResource SubtleText}" Margin="0,0,0,6"/>
-          <TextBlock x:Name="LatencyResult" Text="Chưa đo 10 gói ping nhanh." Style="{StaticResource SubtleText}" Margin="0,0,0,8"/>
-          <WrapPanel>
-           <Button Content="Đọc adapter" Click="Link_Click"/>
-           <Button x:Name="LatencyButton" Content="Ping nhanh (10 gói)" Click="Latency_Click"/>
-          </WrapPanel>
-         </StackPanel>
-        </Border>
-       </StackPanel>
-      </Grid>
-     </StackPanel>
-    </ScrollViewer>
-   </TabItem>
-
-   <!-- TAB 2: QUẢN LÝ & ƯU TIÊN WI-FI -->
-   <TabItem>
-    <TabItem.Header>
-     <StackPanel Orientation="Horizontal">
-      <TextBlock Text="&#xE701;" FontFamily="Segoe MDL2 Assets" FontSize="14" Margin="0,0,9,0" VerticalAlignment="Center"/>
-      <TextBlock Text="Quản lý &amp; Ưu tiên" VerticalAlignment="Center"/>
-     </StackPanel>
-    </TabItem.Header>
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14,12">
-     <StackPanel>
-      <TextBlock Text="Quản lý mạng Wi-Fi &amp; Thứ tự ưu tiên Windows" FontSize="17" FontWeight="Bold" Margin="0,0,0,2"/>
-      <TextBlock Text="Quét sóng xung quanh, sắp xếp thứ tự ưu tiên kết nối (#1, #2…) và bật/tắt tự kết nối." Style="{StaticResource SubtleText}" Margin="0,0,0,10"/>
-      <Grid>
-       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="1.1*"/>
-        <ColumnDefinition Width="10"/>
-        <ColumnDefinition Width="0.9*"/>
-       </Grid.ColumnDefinitions>
-       <Border Grid.Column="0" Style="{StaticResource Card}">
-        <StackPanel>
-         <TextBlock Text="Mạng Wi-Fi quanh đây" Style="{StaticResource SectionTitle}"/>
-         <TextBlock Text="Nhấp đúp một mạng để điền sẵn tên vào mục Chia sẻ / Kho mã hóa." Style="{StaticResource SubtleText}" Margin="0,0,0,8"/>
-         <ListView x:Name="Networks" Height="370" Margin="0,0,0,10" MouseDoubleClick="Networks_DoubleClick">
-          <ListView.View>
-           <GridView>
-            <GridViewColumn Header="Tên mạng (SSID)" Width="185" DisplayMemberBinding="{Binding Ssid}"/>
-            <GridViewColumn Header="Sóng" Width="55" DisplayMemberBinding="{Binding Signal}"/>
-            <GridViewColumn Header="Bảo mật" Width="110" DisplayMemberBinding="{Binding Security}"/>
-            <GridViewColumn Header="Trạng thái" Width="105" DisplayMemberBinding="{Binding State}"/>
-           </GridView>
-          </ListView.View>
-         </ListView>
-         <WrapPanel>
-          <Button Content="Làm mới sóng" Click="Scan_Click" Style="{StaticResource PrimaryButton}"/>
-          <Button Content="Ngắt kết nối Wi-Fi" Click="Disconnect_Click" Style="{StaticResource DangerButton}"/>
-         </WrapPanel>
-        </StackPanel>
-       </Border>
-       <Border Grid.Column="2" Style="{StaticResource Card}">
-        <StackPanel>
-         <TextBlock Text="Thứ tự ưu tiên kết nối (#1 → #N)" Style="{StaticResource SectionTitle}"/>
-         <TextBlock Text="Windows tự ưu tiên kết nối từ #1 trở xuống khi có nhiều mạng cùng sóng." Style="{StaticResource SubtleText}" Margin="0,0,0,8"/>
-         <ListView x:Name="ProfileList" Height="330" Margin="0,0,0,10">
-          <ListView.View>
-           <GridView>
-            <GridViewColumn Header="#" Width="52" DisplayMemberBinding="{Binding PriorityLabel}"/>
-            <GridViewColumn Header="Tên cấu hình đã lưu" Width="280" DisplayMemberBinding="{Binding Name}"/>
-           </GridView>
-          </ListView.View>
-         </ListView>
-         <WrapPanel>
-          <Button Content="Ưu tiên #1" Click="ProfileTop_Click" Style="{StaticResource PrimaryButton}"/>
-          <Button Content="Lên" Click="ProfileUp_Click"/>
-          <Button Content="Xuống" Click="ProfileDown_Click"/>
-          <Button Content="Tự nối: Bật" Click="ProfileAutoOn_Click"/>
-          <Button Content="Tự nối: Tắt" Click="ProfileAutoOff_Click"/>
-          <Button Content="Làm mới" Click="Profiles_Click"/>
-          <Button Content="Xóa" Click="Forget_Click" Style="{StaticResource DangerButton}"/>
-         </WrapPanel>
-        </StackPanel>
-       </Border>
-      </Grid>
-     </StackPanel>
-    </ScrollViewer>
-   </TabItem>
-
-   <!-- TAB 3: TĂNG TỐC, MTU & AUTO-HEAL -->
-   <TabItem>
-    <TabItem.Header>
-     <StackPanel Orientation="Horizontal">
-      <TextBlock Text="&#xE945;" FontFamily="Segoe MDL2 Assets" FontSize="14" Margin="0,0,9,0" VerticalAlignment="Center"/>
-      <TextBlock Text="Tăng tốc &amp; Auto-Heal" VerticalAlignment="Center"/>
-     </StackPanel>
-    </TabItem.Header>
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14,12">
-     <StackPanel>
-      <TextBlock Text="Tăng tốc tối đa, Tối ưu MTU &amp; Tự khắc phục rớt mạng" FontSize="17" FontWeight="Bold" Margin="0,0,0,2"/>
-      <TextBlock Text="Đua tốc độ DNS đa điểm, tìm MTU tối ưu chống phân mảnh gói PPPoE, và giám sát Auto-Heal EWMA." Style="{StaticResource SubtleText}" Margin="0,0,0,10"/>
-      <Grid>
-       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="*"/>
-        <ColumnDefinition Width="10"/>
-        <ColumnDefinition Width="*"/>
-       </Grid.ColumnDefinitions>
-       <StackPanel Grid.Column="0">
-        <Border Style="{StaticResource Card}">
-         <StackPanel>
-          <TextBlock Text="Đua tốc độ DNS đa điểm (P50 / P95)" Style="{StaticResource SectionTitle}"/>
-          <TextBlock x:Name="DnsRaceText" Text="Bấm Đo đua DNS để so sánh Cloudflare, Google, Quad9, OpenDNS thực tế tại nhà bạn." Style="{StaticResource SubtleText}" Margin="0,4,0,8"/>
-          <CheckBox x:Name="BoostUseDns" Content="Áp dụng kèm DNS nhanh nhất + mã hóa DoH" IsChecked="True" Margin="0,0,0,8"/>
-          <WrapPanel>
-           <Button x:Name="DnsRaceButton" Content="Đo đua DNS" Click="DnsRace_Click"/>
-           <Button x:Name="BoostButton" Content="Tăng tốc tối đa (UAC)" Click="Boost_Click" Style="{StaticResource PrimaryButton}"/>
-           <Button x:Name="RestoreHomeButton" Content="Về DHCP/Private" Click="RestoreHome_Click"/>
-          </WrapPanel>
-         </StackPanel>
-        </Border>
-        <Border Style="{StaticResource Card}">
-         <StackPanel>
-          <TextBlock Text="Tìm MTU tối ưu (Chống phân mảnh gói PPPoE)" Style="{StaticResource SectionTitle}"/>
-          <TextBlock Text="Tìm kích thước gói lớn nhất không bị phân mảnh (thường 1492 cho cáp quang VNPT PPPoE hoặc 1500 cho IPoE)." Style="{StaticResource SubtleText}" Margin="0,0,0,8"/>
-          <TextBlock x:Name="MtuResultText" Text="Chưa đo MTU." FontWeight="SemiBold" Margin="0,0,0,8"/>
-          <Button x:Name="MtuButton" Content="Tìm MTU tối ưu ngay" Click="Mtu_Click" HorizontalAlignment="Left"/>
-         </StackPanel>
-        </Border>
-       </StackPanel>
-
-       <StackPanel Grid.Column="2">
-        <Border Style="{StaticResource Card}">
-         <StackPanel>
-          <TextBlock Text="Tự khắc phục rớt mạng (EWMA + Hysteresis)" Style="{StaticResource SectionTitle}"/>
-          <TextBlock Text="Kiểm tra mỗi 15 giây. Chống nhảy sóng qua lại giữa modem chính và cục Mesh bằng bộ lọc EWMA + xác nhận 3 chu kỳ + Exponential Backoff." Style="{StaticResource SubtleText}" Margin="0,0,0,8"/>
-          <CheckBox x:Name="AutoHealStrongest" Content="Ưu tiên chuyển sang mạng đã lưu có sóng mạnh nhất" Margin="0,0,0,8"/>
-          <WrapPanel Margin="0,0,0,6">
-           <Button x:Name="AutoHealStartButton" Content="Bật Auto-Heal" Click="AutoHealStart_Click" Style="{StaticResource PrimaryButton}"/>
-           <Button x:Name="AutoHealStopButton" Content="Tắt" Click="AutoHealStop_Click" IsEnabled="False"/>
-           <Button x:Name="HealNowButton" Content="Khắc phục ngay" Click="HealNow_Click"/>
-          </WrapPanel>
-          <TextBlock x:Name="AutoHealStatus" Text="Chưa bật giám sát Auto-Heal." Style="{StaticResource SubtleText}"/>
-         </StackPanel>
-        </Border>
-        <Border Style="{StaticResource Card}">
-         <StackPanel>
-          <DockPanel Margin="0,0,0,6">
-           <Button DockPanel.Dock="Right" x:Name="OpenRouterButton" Content="Mở Modem (tự đăng nhập)" Click="OpenRouter_Click" Style="{StaticResource PrimaryButton}" Margin="0"/>
-           <TextBlock Text="Tối ưu Modem / VNPT Mesh" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
-          </DockPanel>
-          <TextBlock x:Name="RouterChecklistText" Text="Mở sẵn trình duyệt tới Gateway (ví dụ http://192.168.1.1) để bạn tự đăng nhập — tuyệt đối không hỏi mật khẩu modem.&#x0a;• PON Rx Power: -8 đến -25 dBm&#x0a;• 2.4 GHz: Kênh 1/6/11 (20 MHz) · 5 GHz: 80 MHz&#x0a;• Mesh: Ưu tiên dây LAN Backhaul, tắt WPS." Style="{StaticResource SubtleText}"/>
-         </StackPanel>
-        </Border>
-       </StackPanel>
-      </Grid>
-     </StackPanel>
-    </ScrollViewer>
-   </TabItem>
-
-   <!-- TAB 4: LÁ CHẮN WI-FI CÔNG CỘNG & RADAR THIẾT BỊ LAN -->
-   <TabItem>
-    <TabItem.Header>
-     <StackPanel Orientation="Horizontal">
-      <TextBlock Text="&#xE83D;" FontFamily="Segoe MDL2 Assets" FontSize="14" Margin="0,0,9,0" VerticalAlignment="Center"/>
-      <TextBlock Text="Lá chắn &amp; LAN" VerticalAlignment="Center"/>
-     </StackPanel>
-    </TabItem.Header>
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14,12">
-     <StackPanel>
-      <TextBlock Text="Lá chắn Wi-Fi công cộng &amp; Radar thiết bị LAN" FontSize="17" FontWeight="Bold" Margin="0,0,0,2"/>
-      <TextBlock Text="Chặn nghe lén ở Wi-Fi công cộng (ARP Spoofing / Evil Twin / Firewall Public / DoH) và phát hiện thiết bị lạ trong mạng nhà." Style="{StaticResource SubtleText}" Margin="0,0,0,10"/>
-      <Grid>
-       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="0.95*"/>
-        <ColumnDefinition Width="10"/>
-        <ColumnDefinition Width="1.05*"/>
-       </Grid.ColumnDefinitions>
-       <Border Grid.Column="0" Style="{StaticResource Card}">
-        <StackPanel>
-         <TextBlock Text="Kiểm tra bảo mật &amp; Lá chắn 1 chạm" Style="{StaticResource SectionTitle}"/>
-         <TextBlock x:Name="SecurityScoreText" Text="Bấm Kiểm tra để đánh giá 5 tiêu chí + ARP/Evil Twin." FontWeight="SemiBold" Margin="0,4,0,4"/>
-         <TextBlock x:Name="ThreatStatusText" Text="" FontWeight="SemiBold" Foreground="{DynamicResource AccentInk}" Margin="0,0,0,6"/>
-         <TextBlock x:Name="SecurityDetailsText" Text="" Style="{StaticResource SubtleText}" Margin="0,0,0,10"/>
-         <WrapPanel>
-          <Button x:Name="AuditSecurityButton" Content="Kiểm tra bảo mật" Click="AuditSecurity_Click"/>
-          <Button x:Name="ShieldButton" Content="Bật lá chắn công cộng" Click="Shield_Click" Style="{StaticResource PrimaryButton}"/>
-          <Button Content="MAC ngẫu nhiên" Click="WifiSettings_Click"/>
-          <Button Content="Cài đặt VPN" Click="VpnSettings_Click"/>
-         </WrapPanel>
-        </StackPanel>
-       </Border>
-       <Border Grid.Column="2" Style="{StaticResource Card}">
-        <StackPanel>
-         <DockPanel Margin="0,0,0,6">
-          <Button DockPanel.Dock="Right" x:Name="LanScanButton" Content="Quét thiết bị LAN" Click="LanScan_Click" Style="{StaticResource PrimaryButton}" Margin="0"/>
-          <TextBlock Text="Radar thiết bị đang dùng chung Wi-Fi" Style="{StaticResource SectionTitle}" VerticalAlignment="Center"/>
-         </DockPanel>
-         <TextBlock x:Name="LanSummaryText" Text="Bấm Quét thiết bị LAN để phát hiện toàn bộ điện thoại, máy tính, camera đang kết nối cùng modem." Style="{StaticResource SubtleText}" Margin="0,0,0,8"/>
-         <ListView x:Name="LanDeviceList" Height="340">
-          <ListView.View>
-           <GridView>
-            <GridViewColumn Header="IP" Width="100" DisplayMemberBinding="{Binding IpAddress}"/>
-            <GridViewColumn Header="Hãng / Loại" Width="125" DisplayMemberBinding="{Binding Vendor}"/>
-            <GridViewColumn Header="MAC" Width="120" DisplayMemberBinding="{Binding MacAddress}"/>
-            <GridViewColumn Header="Vai trò" Width="95" DisplayMemberBinding="{Binding Role}"/>
-           </GridView>
-          </ListView.View>
-         </ListView>
-        </StackPanel>
-       </Border>
-      </Grid>
-     </StackPanel>
-    </ScrollViewer>
-   </TabItem>
-
-   <!-- TAB 5: CHIA SẺ BLUETOOTH, QR & KHO MÃ HÓA -->
-   <TabItem>
-    <TabItem.Header>
-     <StackPanel Orientation="Horizontal">
-      <TextBlock Text="&#xE72D;" FontFamily="Segoe MDL2 Assets" FontSize="14" Margin="0,0,9,0" VerticalAlignment="Center"/>
-      <TextBlock Text="Chia sẻ &amp; Kho" VerticalAlignment="Center"/>
-     </StackPanel>
-    </TabItem.Header>
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14,12">
-     <StackPanel>
-      <TextBlock Text="Chia sẻ Wi-Fi Bluetooth/QR &amp; Kho sao lưu mã hóa" FontSize="17" FontWeight="Bold" Margin="0,0,0,2"/>
-      <TextBlock Text="Đồng bộ cấu hình WPA2 hai chiều Windows ↔ Android qua Bluetooth mã hóa, sinh mã QR cục bộ và lưu kho .ictcvault." Style="{StaticResource SubtleText}" Margin="0,0,0,10"/>
-      <Grid>
-       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="1.05*"/>
-        <ColumnDefinition Width="10"/>
-        <ColumnDefinition Width="0.95*"/>
-       </Grid.ColumnDefinitions>
-       <StackPanel Grid.Column="0">
-        <Border Style="{StaticResource Card}">
-         <StackPanel>
-          <TextBlock Text="Gửi Wi-Fi sang điện thoại tin cậy" Style="{StaticResource SectionTitle}"/>
-          <Grid Margin="0,4,0,8">
+          <TextBlock Text="Gửi Wi-Fi sang điện thoại tin cậy" Style="{StaticResource CardTitle}" Margin="0,0,0,8"/>
+          <Grid Margin="0,0,0,10">
            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-           <ComboBox x:Name="Devices" DisplayMemberPath="Name" FontSize="12.5" MinHeight="32" Margin="0,0,6,0"/>
+           <ComboBox x:Name="Devices" DisplayMemberPath="Name" FontSize="12.5" MinHeight="34" Margin="0,0,6,0"/>
            <Button Grid.Column="1" Content="Làm mới" Click="Refresh_Click" Margin="0,0,6,0"/>
            <Button Grid.Column="2" Content="Bluetooth" Click="Bluetooth_Click" Margin="0"/>
           </Grid>
-          <Grid Margin="0,0,0,8">
+          <Grid Margin="0,0,0,10">
            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
            <StackPanel Grid.Column="0">
-            <TextBlock Text="Tên mạng (SSID)" FontWeight="SemiBold" FontSize="11.5" Margin="0,0,0,3"/>
+            <TextBlock Text="Tên mạng (SSID)" FontWeight="SemiBold" FontSize="11.5" Margin="0,0,0,4"/>
             <TextBox x:Name="Ssid" MaxLength="32"/>
            </StackPanel>
            <StackPanel Grid.Column="2">
-            <TextBlock Text="Mật khẩu WPA2" FontWeight="SemiBold" FontSize="11.5" Margin="0,0,0,3"/>
+            <TextBlock Text="Mật khẩu WPA2" FontWeight="SemiBold" FontSize="11.5" Margin="0,0,0,4"/>
             <PasswordBox x:Name="Secret" MaxLength="63"/>
            </StackPanel>
           </Grid>
           <CheckBox x:Name="ReplaceProfile" Content="Cho phép cập nhật cấu hình Windows cùng tên" Margin="0,0,0,4"/>
-          <CheckBox x:Name="Consent" Content="Tôi có quyền sử dụng và chia sẻ mạng này." Margin="0,0,0,8"/>
+          <CheckBox x:Name="Consent" Content="Tôi có quyền sử dụng và chia sẻ mạng này." Margin="0,0,0,10"/>
           <WrapPanel>
            <Button x:Name="ConnectButton" Content="Kết nối &amp; đồng bộ" Click="Connect_Click" Style="{StaticResource PrimaryButton}"/>
            <Button x:Name="SendButton" Content="Chỉ gửi điện thoại" Click="Send_Click"/>
@@ -626,49 +736,253 @@
            <Button Content="Xóa QR" Click="QrClear_Click"/>
           </WrapPanel>
           <ProgressBar x:Name="Progress" Height="4" IsIndeterminate="True" Visibility="Collapsed" Margin="0,6,0,0"/>
-          <Image x:Name="QrImage" Width="190" Height="190" Stretch="Uniform" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+          <Image x:Name="QrImage" Width="180" Height="180" Stretch="Uniform" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,8,0,0"/>
          </StackPanel>
         </Border>
-       </StackPanel>
+        <StackPanel Grid.Column="2">
+         <Border Style="{StaticResource GlassCard}">
+          <StackPanel>
+           <TextBlock Text="Kho Wi-Fi mã hóa (.ictcvault)" Style="{StaticResource CardTitle}" Margin="0,0,0,4"/>
+           <TextBlock Text="Mã hóa AES-256-GCM + PBKDF2 600.000 vòng bằng Mật khẩu chủ để chuyển sang máy mới." Style="{StaticResource SubtleText}" Margin="0,0,0,8"/>
+           <TextBlock Text="Mật khẩu chủ (tối thiểu 8 ký tự)" FontWeight="SemiBold" FontSize="11.5" Margin="0,0,0,4"/>
+           <PasswordBox x:Name="VaultMasterPass" MaxLength="128" Margin="0,0,0,8"/>
+           <WrapPanel Margin="0,0,0,6">
+            <Button Content="Lưu vào kho" Click="VaultSave_Click" Style="{StaticResource PrimaryButton}"/>
+            <Button Content="Mở kho &amp; nạp" Click="VaultLoad_Click"/>
+           </WrapPanel>
+           <TextBlock x:Name="VaultStatus" Text="Chưa mở kho mã hóa." Style="{StaticResource SubtleText}"/>
+          </StackPanel>
+         </Border>
+         <Border Style="{StaticResource GlassCard}">
+          <StackPanel>
+           <TextBlock Text="Nhận Wi-Fi từ điện thoại (đảo chiều)" Style="{StaticResource CardTitle}" Margin="0,0,0,6"/>
+           <CheckBox x:Name="ReverseUpdate" Content="Cho phép cập nhật cấu hình cùng tên khi nhận" Margin="0,0,0,8"/>
+           <WrapPanel Margin="0,0,0,6">
+            <Button x:Name="ReceiveStart" Content="Bật nhận từ điện thoại" Click="ReceiveStart_Click" Style="{StaticResource PrimaryButton}"/>
+            <Button x:Name="ReceiveStop" Content="Dừng nhận" Click="ReceiveStop_Click"/>
+           </WrapPanel>
+           <TextBlock x:Name="ReceiveStatus" Text="Chưa bật nhận từ điện thoại." Style="{StaticResource SubtleText}"/>
+          </StackPanel>
+         </Border>
+        </StackPanel>
+       </Grid>
+      </StackPanel>
+     </ScrollViewer>
+    </TabItem>
 
-       <StackPanel Grid.Column="2">
-        <Border Style="{StaticResource Card}">
+    <!-- TAB 3: KIỂM TRA TỐC ĐỘ (Live 2s + Phổ kênh RF + Sparkline + Dual-Hop + MTU) -->
+    <TabItem>
+     <TabItem.Header>
+      <StackPanel Orientation="Horizontal">
+       <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="15" Margin="0,0,10,0" VerticalAlignment="Center"/>
+       <TextBlock Text="Kiểm tra tốc độ" VerticalAlignment="Center"/>
+      </StackPanel>
+     </TabItem.Header>
+     <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel>
+       <DockPanel Margin="0,0,0,10">
+        <WrapPanel DockPanel.Dock="Right">
+         <Button x:Name="LiveToggleButton" Content="Bật Live (2s)" Click="LiveToggle_Click" Margin="0,0,8,0"/>
+         <Button x:Name="DiagnoseButton" Content="Chẩn đoán RF &amp; Jitter" Click="Diagnose_Click" Style="{StaticResource PrimaryButton}" Margin="0"/>
+        </WrapPanel>
+        <StackPanel>
+         <TextBlock Text="Phân tích phổ RF, Jitter RFC 3550 &amp; Tối ưu MTU" FontSize="18" FontWeight="Bold"/>
+         <TextBlock Text="Chấm điểm nhiễu kênh CCI+ACI, phân tách lỗi Wi-Fi nhà vs đường quang VNPT và tìm MTU tối ưu." Style="{StaticResource SubtleText}"/>
+        </StackPanel>
+       </DockPanel>
+       <CheckBox x:Name="DualHopCheck" Content="Đo kèm Internet (1.1.1.1) để phân tách lỗi Wi-Fi nhà vs lỗi đường quang VNPT" IsChecked="True" Margin="0,0,0,10"/>
+       <Grid Margin="0,0,0,10">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <Border Grid.Column="0" Style="{StaticResource GlassCard}" Margin="0">
          <StackPanel>
-          <TextBlock Text="Kho Wi-Fi mã hóa (.ictcvault · AES-256-GCM)" Style="{StaticResource SectionTitle}"/>
-          <TextBlock Text="Mã hóa tên mạng &amp; mật khẩu vừa nhập bằng Mật khẩu chủ (PBKDF2 600.000 vòng) để mang sang máy mới." Style="{StaticResource SubtleText}" Margin="0,0,0,8"/>
-          <TextBlock Text="Mật khẩu chủ (tối thiểu 8 ký tự)" FontWeight="SemiBold" FontSize="11.5" Margin="0,0,0,3"/>
-          <PasswordBox x:Name="VaultMasterPass" MaxLength="128" Margin="0,0,0,8"/>
-          <WrapPanel Margin="0,0,0,6">
-           <Button Content="Lưu vào kho" Click="VaultSave_Click" Style="{StaticResource PrimaryButton}"/>
-           <Button Content="Mở kho &amp; nạp" Click="VaultLoad_Click"/>
-          </WrapPanel>
-          <TextBlock x:Name="VaultStatus" Text="Chưa mở kho mã hóa." Style="{StaticResource SubtleText}"/>
+          <TextBlock x:Name="ChannelChartTitle" Text="Phổ kênh Wi-Fi (Trọng số RF)" FontSize="12" FontWeight="Bold" Foreground="#38BDF8" Margin="0,0,0,6"/>
+          <Canvas x:Name="ChannelChartCanvas" Height="125" ClipToBounds="True"/>
          </StackPanel>
         </Border>
-        <Border Style="{StaticResource Card}">
+        <Border Grid.Column="2" Style="{StaticResource GlassCard}" Margin="0">
          <StackPanel>
-          <TextBlock Text="Nhận Wi-Fi từ điện thoại (đảo chiều)" Style="{StaticResource SectionTitle}"/>
-          <CheckBox x:Name="ReverseUpdate" Content="Cho phép cập nhật cấu hình cùng tên khi nhận" Margin="0,4,0,8"/>
-          <WrapPanel Margin="0,0,0,6">
-           <Button x:Name="ReceiveStart" Content="Bật nhận từ điện thoại" Click="ReceiveStart_Click" Style="{StaticResource PrimaryButton}"/>
-           <Button x:Name="ReceiveStop" Content="Dừng nhận" Click="ReceiveStop_Click"/>
-          </WrapPanel>
-          <TextBlock x:Name="ReceiveStatus" Text="Chưa bật nhận từ điện thoại." Style="{StaticResource SubtleText}"/>
+          <TextBlock x:Name="LatencyChartTitle" Text="Sparkline 20 gói Ping Modem (ms)" FontSize="12" FontWeight="Bold" Foreground="#38BDF8" Margin="0,0,0,6"/>
+          <Canvas x:Name="LatencyChartCanvas" Height="125" ClipToBounds="True"/>
          </StackPanel>
         </Border>
-       </StackPanel>
-      </Grid>
+       </Grid>
+       <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="0.8*"/></Grid.ColumnDefinitions>
+        <Border Grid.Column="0" Style="{StaticResource GlassCard}">
+         <StackPanel>
+          <TextBlock x:Name="DiagSummary" Text="Bấm Chẩn đoán RF &amp; Jitter để phân tích nguyên nhân chập chờn." FontWeight="Bold" Margin="0,0,0,6"/>
+          <TextBlock x:Name="DiagFindings" Text="" Style="{StaticResource SubtleText}"/>
+         </StackPanel>
+        </Border>
+        <Border Grid.Column="2" Style="{StaticResource GlassCard}">
+         <StackPanel>
+          <TextBlock Text="Tìm MTU tối ưu (PPPoE VNPT)" Style="{StaticResource CardTitle}" Margin="0,0,0,4"/>
+          <TextBlock x:Name="MtuResultText" Text="Chưa đo MTU." Style="{StaticResource SubtleText}" Margin="0,0,0,8"/>
+          <WrapPanel>
+           <Button x:Name="MtuButton" Content="Đo MTU tối ưu" Click="Mtu_Click"/>
+           <Button x:Name="LatencyButton" Content="Ping nhanh 10 gói" Click="Latency_Click"/>
+          </WrapPanel>
+          <TextBlock x:Name="LatencyResult" Text="" Style="{StaticResource SubtleText}" Margin="0,4,0,0"/>
+         </StackPanel>
+        </Border>
+       </Grid>
+      </StackPanel>
+     </ScrollViewer>
+    </TabItem>
+
+    <!-- TAB 4: TỐI ƯU & BẢO MẬT (DNS Racing + Lá chắn + ARP/Evil Twin + Radar LAN + Auto-Heal) -->
+    <TabItem>
+     <TabItem.Header>
+      <StackPanel Orientation="Horizontal">
+       <TextBlock Text="&#xE83D;" FontFamily="Segoe MDL2 Assets" FontSize="15" Margin="0,0,10,0" VerticalAlignment="Center"/>
+       <TextBlock Text="Tối ưu &amp; Bảo mật" VerticalAlignment="Center"/>
+      </StackPanel>
+     </TabItem.Header>
+     <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel>
+       <TextBlock Text="Tăng tốc DNS, Lá chắn Wi-Fi công cộng &amp; Radar thiết bị LAN" FontSize="18" FontWeight="Bold" Margin="0,0,0,10"/>
+       <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <StackPanel Grid.Column="0">
+         <Border Style="{StaticResource GlassCard}">
+          <StackPanel>
+           <TextBlock Text="Đua tốc độ DNS (P50 / P95) &amp; Tăng tốc" Style="{StaticResource CardTitle}" Margin="0,0,0,4"/>
+           <TextBlock x:Name="DnsRaceText" Text="Đo song song Cloudflare, Google, Quad9, OpenDNS để chọn DNS nhanh nhất." Style="{StaticResource SubtleText}" Margin="0,0,0,8"/>
+           <CheckBox x:Name="BoostUseDns" Content="Áp dụng kèm DNS thắng cuộc + DoH" IsChecked="True" Margin="0,0,0,8"/>
+           <WrapPanel>
+            <Button x:Name="DnsRaceButton" Content="Đo đua DNS" Click="DnsRace_Click"/>
+            <Button x:Name="BoostButton" Content="Tăng tốc tối đa" Click="Boost_Click" Style="{StaticResource PrimaryButton}"/>
+            <Button x:Name="RestoreHomeButton" Content="Về DHCP/Private" Click="RestoreHome_Click"/>
+           </WrapPanel>
+          </StackPanel>
+         </Border>
+         <Border Style="{StaticResource GlassCard}">
+          <StackPanel>
+           <TextBlock Text="Lá chắn Wi-Fi công cộng &amp; ARP / Evil Twin" Style="{StaticResource CardTitle}" Margin="0,0,0,4"/>
+           <TextBlock x:Name="SecurityScoreText" Text="Bấm Kiểm tra để quét 5 tiêu chí + ARP Spoofing + Evil Twin." FontWeight="SemiBold" Margin="0,0,0,4"/>
+           <TextBlock x:Name="ThreatStatusText" Text="" FontWeight="SemiBold" Foreground="#34D399" Margin="0,0,0,4"/>
+           <TextBlock x:Name="SecurityDetailsText" Text="" Style="{StaticResource SubtleText}" Margin="0,0,0,8"/>
+           <WrapPanel>
+            <Button x:Name="AuditSecurityButton" Content="Kiểm tra bảo mật" Click="AuditSecurity_Click"/>
+            <Button x:Name="ShieldButton" Content="Bật lá chắn công cộng" Click="Shield_Click" Style="{StaticResource PrimaryButton}"/>
+            <Button Content="MAC ngẫu nhiên" Click="WifiSettings_Click"/>
+            <Button Content="VPN" Click="VpnSettings_Click"/>
+           </WrapPanel>
+          </StackPanel>
+         </Border>
+        </StackPanel>
+
+        <StackPanel Grid.Column="2">
+         <Border Style="{StaticResource GlassCard}">
+          <StackPanel>
+           <DockPanel Margin="0,0,0,6">
+            <Button DockPanel.Dock="Right" x:Name="LanScanButton" Content="Quét LAN" Click="LanScan_Click" Style="{StaticResource PrimaryButton}" Margin="0"/>
+            <TextBlock Text="Radar thiết bị đang dùng chung Wi-Fi" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
+           </DockPanel>
+           <TextBlock x:Name="LanSummaryText" Text="Quét dải /24 để phát hiện thiết bị lạ &amp; nhận diện hãng (OUI)." Style="{StaticResource SubtleText}" Margin="0,0,0,8"/>
+           <ListView x:Name="LanDeviceList" Height="165">
+            <ListView.View>
+             <GridView>
+              <GridViewColumn Header="IP" Width="96" DisplayMemberBinding="{Binding IpAddress}"/>
+              <GridViewColumn Header="Hãng / Loại" Width="118" DisplayMemberBinding="{Binding Vendor}"/>
+              <GridViewColumn Header="MAC" Width="115" DisplayMemberBinding="{Binding MacAddress}"/>
+              <GridViewColumn Header="Vai trò" Width="90" DisplayMemberBinding="{Binding Role}"/>
+             </GridView>
+            </ListView.View>
+           </ListView>
+          </StackPanel>
+         </Border>
+         <Border Style="{StaticResource GlassCard}">
+          <StackPanel>
+           <DockPanel Margin="0,0,0,6">
+            <Button DockPanel.Dock="Right" x:Name="OpenRouterButton" Content="Mở Modem" Click="OpenRouter_Click" Style="{StaticResource PrimaryButton}" Margin="0"/>
+            <TextBlock Text="Tối ưu Modem VNPT / Mesh" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
+           </DockPanel>
+           <TextBlock x:Name="RouterChecklistText" Text="Mở sẵn trình duyệt tới Gateway (http://192.168.1.1) để bạn tự đăng nhập — tuyệt đối không hỏi mật khẩu modem.&#x0a;• PON Rx Power: -8 đến -25 dBm · Tắt WPS&#x0a;• 2.4 GHz: Kênh 1/6/11 (20 MHz) · 5 GHz: 80 MHz" Style="{StaticResource SubtleText}"/>
+          </StackPanel>
+         </Border>
+        </StackPanel>
+       </Grid>
+      </StackPanel>
+     </ScrollViewer>
+    </TabItem>
+
+    <!-- TAB 5: CÀI ĐẶT (Auto-Heal EWMA + Adapter) -->
+    <TabItem>
+     <TabItem.Header>
+      <StackPanel Orientation="Horizontal">
+       <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="15" Margin="0,0,10,0" VerticalAlignment="Center"/>
+       <TextBlock Text="Cài đặt" VerticalAlignment="Center"/>
+      </StackPanel>
+     </TabItem.Header>
+     <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel>
+       <TextBlock Text="Cài đặt Auto-Heal &amp; Tiện ích hệ thống" FontSize="18" FontWeight="Bold" Margin="0,0,0,12"/>
+       <Border Style="{StaticResource GlassCard}">
+        <StackPanel>
+         <TextBlock Text="Tự động khắc phục rớt mạng (EWMA + Hysteresis + Backoff)" Style="{StaticResource CardTitle}" Margin="0,0,0,4"/>
+         <TextBlock Text="Giám sát kết nối mỗi 15 giây; chống nhảy sóng qua lại giữa modem chính và cục Mesh bằng bộ lọc EWMA + xác nhận 3 chu kỳ." Style="{StaticResource SubtleText}" Margin="0,0,0,10"/>
+         <CheckBox x:Name="AutoHealStrongest" Content="Ưu tiên chuyển sang mạng đã lưu có sóng mạnh nhất" Margin="0,0,0,10"/>
+         <WrapPanel Margin="0,0,0,8">
+          <Button x:Name="AutoHealStartButton" Content="Bật Auto-Heal nền" Click="AutoHealStart_Click" Style="{StaticResource PrimaryButton}"/>
+          <Button x:Name="AutoHealStopButton" Content="Tắt Auto-Heal" Click="AutoHealStop_Click" IsEnabled="False"/>
+          <Button x:Name="HealNowButton" Content="Khắc phục kết nối ngay" Click="HealNow_Click"/>
+         </WrapPanel>
+         <TextBlock x:Name="AutoHealStatus" Text="Auto-Heal đang tắt." Style="{StaticResource SubtleText}"/>
+        </StackPanel>
+       </Border>
+       <Border Style="{StaticResource GlassCard}">
+        <StackPanel>
+         <TextBlock Text="Thông tin Card mạng Wi-Fi" Style="{StaticResource CardTitle}" Margin="0,0,0,6"/>
+         <TextBlock x:Name="LinkInfo" Text="Đang đọc adapter…" Style="{StaticResource SubtleText}" Margin="0,0,0,8"/>
+         <WrapPanel>
+          <Button Content="Đọc lại adapter" Click="Link_Click"/>
+          <Button Content="Xuất báo cáo chẩn đoán (.md)" Click="ExportReport_Click" Style="{StaticResource PrimaryButton}"/>
+         </WrapPanel>
+        </StackPanel>
+       </Border>
+      </StackPanel>
+     </ScrollViewer>
+    </TabItem>
+
+    <!-- TAB 6: GIỚI THIỆU -->
+    <TabItem>
+     <TabItem.Header>
+      <StackPanel Orientation="Horizontal">
+       <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="15" Margin="0,0,10,0" VerticalAlignment="Center"/>
+       <TextBlock Text="Giới thiệu" VerticalAlignment="Center"/>
+      </StackPanel>
+     </TabItem.Header>
+     <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel>
+       <Border Style="{StaticResource GlassCard}">
+        <StackPanel>
+         <TextBlock Text="ICTC WiFi Connect 0.6.0 PRO" FontSize="20" FontWeight="Bold" Margin="0,0,0,6"/>
+         <TextBlock Text="Bộ công cụ quản lý, chẩn đoán phổ RF, tăng tốc tối đa, bảo mật Wi-Fi công cộng và đồng bộ đa thiết bị cục bộ." Foreground="#B6CDE6" Margin="0,0,0,12"/>
+         <TextBlock Text="• 100% cục bộ — không máy chủ trung gian, không gửi mật khẩu lên Internet.&#x0a;• Thuật toán RF CCI+ACI, RFC 3550 Jitter, Dual-Hop, EWMA Hysteresis Auto-Heal, Multi-Probe DNS Racing, MTU Binary Search, ARP Spoofing &amp; Evil Twin Detector, LAN OUI Radar, và Kho mã hóa AES-256-GCM (.ictcvault)." Style="{StaticResource SubtleText}"/>
+        </StackPanel>
+       </Border>
+      </StackPanel>
+     </ScrollViewer>
+    </TabItem>
+   </TabControl>
+
+   <!-- Row 3: Glass Bottom Status Bar (EXACT MOCKUP LAYOUT) -->
+   <Border Grid.Row="3" Background="#D9061630" BorderBrush="#29528A" BorderThickness="0,1,0,0" Padding="18,0">
+    <DockPanel VerticalAlignment="Center">
+     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+      <TextBlock Text="&#xE770;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#38BDF8" VerticalAlignment="Center" Margin="0,0,8,0"/>
+      <TextBlock Text="Đồng bộ đa thiết bị" Foreground="#E2E8F0" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+      <CheckBox x:Name="BottomSyncToggle" Style="{StaticResource ToggleSwitch}" Checked="BottomSyncToggle_Changed" Unchecked="BottomSyncToggle_Changed"/>
      </StackPanel>
-    </ScrollViewer>
-   </TabItem>
-  </TabControl>
-
-  <!-- Unified Compact Global Status Bar (always visible, never missed when scrolling!) -->
-  <Border Grid.Row="1" Background="{DynamicResource SidebarBg}" BorderBrush="{DynamicResource BorderHairline}" BorderThickness="0,1,0,0" Padding="14,7">
-   <DockPanel>
-    <TextBlock DockPanel.Dock="Right" Text="ICTC WiFi Connect 0.5.0 Pro · Cục bộ &amp; Bảo mật" FontSize="11" Foreground="{DynamicResource InkMuted}" Margin="12,0,0,0"/>
-    <TextBlock x:Name="GlobalStatusText" Text="Sẵn sàng." FontSize="11.5" Foreground="{DynamicResource InkPrimary}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" AutomationProperties.LiveSetting="Polite"/>
-   </DockPanel>
-  </Border>
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Border Width="16" Height="16" CornerRadius="8" Background="#22C55E" Margin="0,0,8,0" VerticalAlignment="Center">
+       <TextBlock Text="✓" FontSize="10" FontWeight="Bold" Foreground="#042211" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <TextBlock x:Name="BottomSummaryText" Text="Kết nối: —  |  Tốc độ: —  |  Bảo mật: —  |  Auto-Heal: Tắt" FontSize="12" Foreground="#E2E8F0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+     </StackPanel>
+    </DockPanel>
+   </Border>
+  </Grid>
  </Grid>
 </Window>

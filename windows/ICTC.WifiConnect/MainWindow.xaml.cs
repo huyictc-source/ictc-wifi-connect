@@ -16,7 +16,7 @@ namespace ICTC.WifiConnect;
 public partial class MainWindow : Window
 {
     bool busy;
-    bool isDarkTheme;
+    bool suppressSyncToggle;
     readonly WifiAutoHealer autoHealer = new();
     readonly ObservableCollection<RoomMeasurement> roomMeasurements = new();
     readonly List<long> livePingHistory = new();
@@ -31,6 +31,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         RoomList.ItemsSource = roomMeasurements;
+        GreetingTitle.Text = $"Xin chào, {Environment.UserName}!";
         Loaded += async (_, _) =>
         {
             await RefreshAsync();
@@ -47,44 +48,29 @@ public partial class MainWindow : Window
         };
     }
 
-    void SetStatus(string message) => GlobalStatusText.Text = message;
+    // Custom frameless window controls
+    void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    void Maximize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    void Close_Click(object sender, RoutedEventArgs e) => Close();
 
-    void ThemeToggle_Click(object sender, RoutedEventArgs e)
+    // Home KPI & quick navigation clicks
+    void KpiSaved_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => MainTabs.SelectedIndex = 1;
+    void KpiDevices_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => MainTabs.SelectedIndex = 4;
+    void KpiSpeed_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => MainTabs.SelectedIndex = 3;
+    void KpiSecurity_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => MainTabs.SelectedIndex = 4;
+    void GoManageTab_Click(object sender, RoutedEventArgs e) => MainTabs.SelectedIndex = 1;
+
+    void UpdateBottomBar(string? transientMessage = null)
     {
-        isDarkTheme = !isDarkTheme;
-        if (isDarkTheme)
-        {
-            Resources["AppBg"] = new SolidColorBrush(Color.FromRgb(11, 17, 32));
-            Resources["SidebarBg"] = new SolidColorBrush(Color.FromRgb(15, 23, 42));
-            Resources["CardBg"] = new SolidColorBrush(Color.FromRgb(17, 24, 39));
-            Resources["SubtleBg"] = new SolidColorBrush(Color.FromRgb(30, 41, 59));
-            Resources["BorderHairline"] = new SolidColorBrush(Color.FromRgb(51, 65, 85));
-            Resources["InkPrimary"] = new SolidColorBrush(Color.FromRgb(241, 245, 249));
-            Resources["InkMuted"] = new SolidColorBrush(Color.FromRgb(148, 163, 184));
-            Resources["AccentBrush"] = new SolidColorBrush(Color.FromRgb(20, 184, 166));
-            Resources["AccentSoft"] = new SolidColorBrush(Color.FromRgb(19, 78, 74));
-            Resources["AccentInk"] = new SolidColorBrush(Color.FromRgb(94, 234, 212));
-            Resources["DangerBg"] = new SolidColorBrush(Color.FromRgb(69, 10, 10));
-            Resources["DangerInk"] = new SolidColorBrush(Color.FromRgb(252, 165, 165));
-            SetStatus("Đã chuyển sang giao diện Tối (Flat Dark).");
-        }
-        else
-        {
-            Resources["AppBg"] = new SolidColorBrush(Color.FromRgb(246, 248, 250));
-            Resources["SidebarBg"] = new SolidColorBrush(Color.FromRgb(255, 255, 255));
-            Resources["CardBg"] = new SolidColorBrush(Color.FromRgb(255, 255, 255));
-            Resources["SubtleBg"] = new SolidColorBrush(Color.FromRgb(241, 245, 249));
-            Resources["BorderHairline"] = new SolidColorBrush(Color.FromRgb(226, 232, 240));
-            Resources["InkPrimary"] = new SolidColorBrush(Color.FromRgb(15, 23, 42));
-            Resources["InkMuted"] = new SolidColorBrush(Color.FromRgb(100, 116, 139));
-            Resources["AccentBrush"] = new SolidColorBrush(Color.FromRgb(13, 148, 136));
-            Resources["AccentSoft"] = new SolidColorBrush(Color.FromRgb(204, 251, 241));
-            Resources["AccentInk"] = new SolidColorBrush(Color.FromRgb(15, 118, 110));
-            Resources["DangerBg"] = new SolidColorBrush(Color.FromRgb(254, 242, 242));
-            Resources["DangerInk"] = new SolidColorBrush(Color.FromRgb(220, 38, 38));
-            SetStatus("Đã chuyển sang giao diện Sáng (Flat Light).");
-        }
+        string ssid = lastContext?.ConnectedSsid ?? "Chưa kết nối";
+        string speed = lastContext is not null ? $"{lastContext.LinkMbps} Mbps" : "—";
+        string sec = lastContext?.Security ?? "—";
+        string heal = autoHealer.IsRunning ? "Bật" : "Tắt";
+        string core = $"Kết nối: {ssid}  |  Tốc độ: {speed}  |  Bảo mật: {sec}  |  Auto-Heal: {heal}";
+        BottomSummaryText.Text = string.IsNullOrWhiteSpace(transientMessage) ? core : $"{core}  ·  {transientMessage}";
     }
+
+    void SetStatus(string message) => UpdateBottomBar(message);
 
     async Task RefreshKpiSnapshotAsync()
     {
@@ -93,8 +79,54 @@ public partial class MainWindow : Window
             var ctx = await WifiAdvisor.GetActiveWifiContextAsync();
             lastContext = ctx;
             UpdateKpiCards(ctx, null, null, false);
+            UpdateBottomBar();
         }
         catch { }
+    }
+
+    async void HomeQuickConnect_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn || btn.Tag is not string ssid || string.IsNullOrWhiteSpace(ssid)) return;
+        try
+        {
+            var saved = NativeWifi.Profiles();
+            if (saved.Any(p => string.Equals(p.Name, ssid, StringComparison.Ordinal)))
+            {
+                NativeWifi.ConnectExistingProfile(ssid);
+                SetStatus($"Đang kết nối tới mạng đã lưu \"{ssid}\"…");
+                await Task.Delay(1800);
+                Scan();
+                await RefreshKpiSnapshotAsync();
+            }
+            else
+            {
+                Ssid.Text = ssid;
+                MainTabs.SelectedIndex = 2;
+                SetStatus($"Đã điền \"{ssid}\" — nhập mật khẩu WPA2 để kết nối.");
+            }
+        }
+        catch (Exception ex) { SetStatus(ex.Message); }
+    }
+
+    async void HomePriorityToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (sender is not CheckBox cb || cb.Tag is not string name || !IsLoaded) return;
+        bool autoOn = cb.IsChecked == true;
+        var (_, msg) = await WifiAdvisor.SetProfileAutoConnectAsync(name, autoOn);
+        SetStatus(msg);
+    }
+
+    async void BottomSyncToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (suppressSyncToggle || !IsLoaded) return;
+        if (BottomSyncToggle.IsChecked == true)
+        {
+            await StartBluetoothReceiverAsync();
+        }
+        else
+        {
+            StopBluetoothReceiver();
+        }
     }
 
     void LiveToggle_Click(object sender, RoutedEventArgs e)
@@ -103,17 +135,16 @@ public partial class MainWindow : Window
         {
             liveTimer.Stop();
             LiveToggleButton.Content = "Bật Live (2s)";
-            SetStatus("Đã tắt theo dõi sóng & ping thời gian thực.");
+            SetStatus("Đã tắt theo dõi trực tiếp.");
             return;
         }
-
         livePingHistory.Clear();
         liveTimer ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         liveTimer.Tick -= LiveTimer_Tick;
         liveTimer.Tick += LiveTimer_Tick;
         liveTimer.Start();
         LiveToggleButton.Content = "Dừng Live";
-        SetStatus("Đang theo dõi sóng Wi-Fi & Ping Gateway trực tiếp mỗi 2 giây…");
+        SetStatus("Đang theo dõi sóng & Ping mỗi 2 giây…");
     }
 
     async void LiveTimer_Tick(object? sender, EventArgs e)
@@ -125,7 +156,6 @@ public partial class MainWindow : Window
             var ctx = await WifiAdvisor.GetActiveWifiContextAsync();
             lastContext = ctx;
             if (ctx is null) return;
-
             LatencyStats? lat = null;
             if (!string.IsNullOrEmpty(ctx.GatewayIp))
             {
@@ -139,6 +169,7 @@ public partial class MainWindow : Window
             }
             UpdateKpiCards(ctx, lat, null, false);
             if (lat is not null) RenderLatencyChart(lat);
+            UpdateBottomBar();
         }
         catch { }
         finally { liveTickBusy = false; }
@@ -151,7 +182,7 @@ public partial class MainWindow : Window
         try
         {
             RecordRoomButton.IsEnabled = false;
-            SetStatus($"Đang đo sóng & 5 gói ping tại \"{room}\"…");
+            SetStatus($"Đang đo sóng tại \"{room}\"…");
             var ctx = await WifiAdvisor.GetActiveWifiContextAsync();
             if (ctx is null) { SetStatus("Chưa kết nối Wi-Fi để ghi điểm đo."); return; }
             var lat = ctx.GatewayIp is not null ? await WifiAdvisor.MeasureGatewayLatencyAsync(ctx.GatewayIp, 5) : null;
@@ -159,7 +190,7 @@ public partial class MainWindow : Window
             double jitter = lat?.JitterMs ?? 0;
             string rating = WifiAdvisorLogic.RateRoomQuality(ctx.SignalPercent, pingMs, jitter);
             roomMeasurements.Add(new RoomMeasurement(room, ctx.Band, ctx.Channel, ctx.SignalPercent, ctx.LinkMbps, pingMs, jitter, rating));
-            SetStatus($"Đã ghi điểm \"{room}\": Sóng {ctx.SignalPercent}% · {ctx.Band} Ch {ctx.Channel} · Ping {pingMs} ms ({rating}).");
+            SetStatus($"Đã ghi \"{room}\": {ctx.SignalPercent}% · Ping {pingMs} ms ({rating}).");
         }
         catch (Exception ex) { SetStatus($"Lỗi ghi điểm đo: {ex.Message}"); }
         finally { RecordRoomButton.IsEnabled = true; }
@@ -194,7 +225,7 @@ public partial class MainWindow : Window
                 lastLanDevices,
                 roomMeasurements);
             File.WriteAllText(dlg.FileName, report);
-            SetStatus($"Đã xuất báo cáo chẩn đoán tới {System.IO.Path.GetFileName(dlg.FileName)}.");
+            SetStatus($"Đã xuất báo cáo tới {System.IO.Path.GetFileName(dlg.FileName)}.");
         }
         catch (Exception ex) { SetStatus($"Không xuất được báo cáo: {ex.Message}"); }
     }
@@ -205,13 +236,12 @@ public partial class MainWindow : Window
         try
         {
             MtuButton.IsEnabled = false;
-            MtuResultText.Text = "Đang tìm MTU tối ưu (binary search Don't Fragment)…";
-            SetStatus("Đang chạy tìm kiếm nhị phân MTU tới 1.1.1.1…");
+            MtuResultText.Text = "Đang tìm MTU tối ưu…";
             var res = await WifiAdvisor.FindOptimalMtuAsync();
             MtuResultText.Text = res.OptimalMtu > 0
                 ? $"MTU tối ưu: {res.OptimalMtu} byte (payload {res.MaxPayload}) — {res.Advice}"
                 : res.Advice;
-            SetStatus(res.OptimalMtu > 0 ? $"Đã tìm thấy MTU tối ưu: {res.OptimalMtu} byte." : res.Advice);
+            SetStatus(res.OptimalMtu > 0 ? $"MTU tối ưu: {res.OptimalMtu} byte." : res.Advice);
         }
         catch (Exception ex) { MtuResultText.Text = $"Lỗi đo MTU: {ex.Message}"; }
         finally { MtuButton.IsEnabled = true; }
@@ -223,15 +253,15 @@ public partial class MainWindow : Window
         try
         {
             LanScanButton.IsEnabled = false;
-            LanSummaryText.Text = "Đang quét dải mạng nội bộ (/24) và phân tích hãng sản xuất (OUI)…";
-            SetStatus("Đang quét Radar thiết bị LAN…");
+            LanSummaryText.Text = "Đang quét mạng nội bộ (/24) & nhận diện hãng (OUI)…";
             var ctx = await WifiAdvisor.GetActiveWifiContextAsync();
             lastContext = ctx;
             var list = await WifiAdvisor.DiscoverLanDevicesAsync(ctx?.GatewayIp);
             lastLanDevices = list;
             LanDeviceList.ItemsSource = list;
-            LanSummaryText.Text = $"Phát hiện {list.Count} thiết bị đang hoạt động trong mạng LAN (Gateway: {ctx?.GatewayIp ?? "—"}).";
-            SetStatus($"Radar LAN: phát hiện {list.Count} thiết bị đang dùng chung Wi-Fi.");
+            HomeKpiDevices.Text = list.Count.ToString();
+            LanSummaryText.Text = $"Phát hiện {list.Count} thiết bị đang dùng chung Wi-Fi (Gateway: {ctx?.GatewayIp ?? "—"}).";
+            SetStatus($"Radar LAN: phát hiện {list.Count} thiết bị.");
         }
         catch (Exception ex) { LanSummaryText.Text = $"Lỗi quét LAN: {ex.Message}"; }
         finally { LanScanButton.IsEnabled = true; }
@@ -245,9 +275,9 @@ public partial class MainWindow : Window
         {
             var list = await BluetoothTransport.PairedAsync();
             Devices.ItemsSource = list;
-            SetStatus(list.Count > 0 ? $"Sẵn sàng · Có {list.Count} thiết bị Bluetooth đã ghép nối." : "Chưa có điện thoại đã ghép nối Bluetooth.");
+            if (lastLanDevices.Count == 0) HomeKpiDevices.Text = list.Count.ToString();
         }
-        catch { SetStatus("Không đọc được Bluetooth. Kiểm tra Bluetooth và quyền Windows."); }
+        catch { }
     }
 
     void Bluetooth_Click(object sender, RoutedEventArgs e)
@@ -264,18 +294,12 @@ public partial class MainWindow : Window
         try
         {
             var list = NativeWifi.Scan();
-            Networks.ItemsSource = list;
-            ConnectionPillText.Text = list.FirstOrDefault(x => x.State == "Đang kết nối") is { } connected
-                ? $"Đang nối · {connected.Ssid} ({connected.Signal})"
-                : "Chưa kết nối Wi-Fi";
-            SetStatus(list.Count > 0
-                ? $"Tìm thấy {list.Count} mạng Wi-Fi quanh đây. Nhấp đúp một mạng để điền nhanh tên."
-                : "Không thấy mạng nào. Bật Wi-Fi và bấm Làm mới.");
+            HomeNetworks.ItemsSource = list;
+            SetStatus(list.Count > 0 ? $"Đã quét thấy {list.Count} mạng Wi-Fi." : "Không thấy mạng Wi-Fi nào.");
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
             SetStatus(ex.Message);
-            ConnectionPillText.Text = "Không đọc được Wi-Fi";
         }
     }
 
@@ -285,7 +309,8 @@ public partial class MainWindow : Window
         {
             var list = NativeWifi.Profiles();
             ProfileList.ItemsSource = list;
-            SetStatus($"Có {list.Count} cấu hình Wi-Fi đã lưu theo thứ tự ưu tiên Windows.");
+            HomePriorityItems.ItemsSource = list.Take(4).ToList();
+            HomeKpiSaved.Text = list.Count.ToString();
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
@@ -293,12 +318,13 @@ public partial class MainWindow : Window
         }
     }
 
-    void Networks_DoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    void HomeNetworks_DoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        if (Networks.SelectedItem is WifiNetwork network)
+        if (HomeNetworks.SelectedItem is WifiNetwork network)
         {
             Ssid.Text = network.Ssid;
-            SetStatus($"Đã điền tên mạng \"{network.Ssid}\" vào mục Chia sẻ & Kho mã hóa.");
+            MainTabs.SelectedIndex = 2;
+            SetStatus($"Đã điền \"{network.Ssid}\" vào mục Chia sẻ Wi-Fi.");
         }
     }
 
@@ -310,6 +336,7 @@ public partial class MainWindow : Window
             SetStatus("Đã ngắt kết nối Wi-Fi hiện tại.");
             await Task.Delay(1200);
             Scan();
+            await RefreshKpiSnapshotAsync();
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
@@ -349,7 +376,7 @@ public partial class MainWindow : Window
                 var moved = updated.FirstOrDefault(p => p.Name == profile.Name);
                 if (moved is not null) ProfileList.SelectedItem = moved;
             }
-            SetStatus($"Đã chuyển \"{profile.Name}\" sang vị trí ưu tiên #{clamped + 1}.");
+            SetStatus($"Đã chuyển \"{profile.Name}\" sang ưu tiên #{clamped + 1}.");
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
@@ -360,19 +387,19 @@ public partial class MainWindow : Window
     void ProfileTop_Click(object sender, RoutedEventArgs e) => MoveSelectedProfile(0);
     void ProfileUp_Click(object sender, RoutedEventArgs e)
     {
-        if (ProfileList.SelectedItem is not WifiProfile profile) { SetStatus("Hãy chọn một cấu hình để đẩy lên."); return; }
+        if (ProfileList.SelectedItem is not WifiProfile profile) { SetStatus("Hãy chọn một cấu hình."); return; }
         MoveSelectedProfile(profile.Priority - 2);
     }
     void ProfileDown_Click(object sender, RoutedEventArgs e)
     {
-        if (ProfileList.SelectedItem is not WifiProfile profile) { SetStatus("Hãy chọn một cấu hình để đẩy xuống."); return; }
+        if (ProfileList.SelectedItem is not WifiProfile profile) { SetStatus("Hãy chọn một cấu hình."); return; }
         MoveSelectedProfile(profile.Priority);
     }
     async void ProfileAutoOn_Click(object sender, RoutedEventArgs e) => await SetSelectedAutoConnectAsync(true);
     async void ProfileAutoOff_Click(object sender, RoutedEventArgs e) => await SetSelectedAutoConnectAsync(false);
     async Task SetSelectedAutoConnectAsync(bool enabled)
     {
-        if (ProfileList.SelectedItem is not WifiProfile profile) { SetStatus("Hãy chọn một cấu hình Wi-Fi."); return; }
+        if (ProfileList.SelectedItem is not WifiProfile profile) { SetStatus("Hãy chọn một cấu hình."); return; }
         var (_, msg) = await WifiAdvisor.SetProfileAutoConnectAsync(profile.Name, enabled);
         SetStatus(msg);
     }
@@ -389,10 +416,10 @@ public partial class MainWindow : Window
                 image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad; image.StreamSource = stream; image.EndInit();
             }
             image.Freeze(); QrImage.Source = image; QrImage.Visibility = Visibility.Visible;
-            SetStatus("Đã tạo mã QR cục bộ (không ghi ra đĩa). Hãy xóa mã khi chia sẻ xong.");
+            SetStatus("Đã tạo mã QR cục bộ (không lưu ra đĩa).");
         }
         catch (ArgumentException ex) { SetStatus(ex.Message); }
-        catch { SetStatus("Không tạo được mã QR. Kiểm tra tên mạng và mật khẩu."); }
+        catch { SetStatus("Không tạo được mã QR."); }
         finally { pass = string.Empty; }
     }
 
@@ -412,7 +439,7 @@ public partial class MainWindow : Window
                 catch (UnauthorizedAccessException ex) { VaultStatus.Text = ex.Message; return; }
             }
             entries.RemoveAll(x => string.Equals(x.Ssid, ssid, StringComparison.Ordinal));
-            entries.Add(new VaultEntry(ssid, pass, "ICTC 0.5.0 Pro", DateTime.UtcNow));
+            entries.Add(new VaultEntry(ssid, pass, "ICTC 0.6.0 Pro", DateTime.UtcNow));
             File.WriteAllBytes(dlg.FileName, WifiVault.Encrypt(entries, master));
             VaultStatus.Text = $"Đã mã hóa lưu \"{ssid}\" ({entries.Count} mạng, AES-256-GCM).";
             SetStatus($"Đã lưu kho mã hóa {System.IO.Path.GetFileName(dlg.FileName)}.");
@@ -455,11 +482,10 @@ public partial class MainWindow : Window
         {
             var nic = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
                 .FirstOrDefault(n => n.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211 && n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up);
-            if (nic is null) { LinkInfo.Text = "Chưa thấy Wi-Fi đang bật."; return; }
-            string connected = "";
-            try { connected = NativeWifi.Scan().FirstOrDefault(x => x.State == "Đang kết nối") is { } n ? $" · Sóng: {n.Signal}" : ""; }
-            catch { }
-            LinkInfo.Text = $"{nic.Speed / 1_000_000} Mbps · {nic.Description}{connected}";
+            if (nic is null) { LinkInfo.Text = "Chưa thấy Wi-Fi đang bật."; HomeKpiSpeed.Text = "0 Mbps"; return; }
+            long mbps = nic.Speed / 1_000_000;
+            HomeKpiSpeed.Text = $"{mbps} Mbps";
+            LinkInfo.Text = $"{mbps} Mbps · {nic.Description}";
         }
         catch { LinkInfo.Text = "Không đọc được adapter Wi-Fi."; }
     }
@@ -473,7 +499,7 @@ public partial class MainWindow : Window
             var nic = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
                 .FirstOrDefault(n => n.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211 && n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up);
             var gateway = nic?.GetIPProperties().GatewayAddresses.FirstOrDefault()?.Address;
-            if (gateway is null) { LatencyResult.Text = "Không tìm thấy bộ định tuyến để đo."; return; }
+            if (gateway is null) { LatencyResult.Text = "Không tìm thấy bộ định tuyến."; return; }
             var samples = new List<long>();
             using var ping = new System.Net.NetworkInformation.Ping();
             for (int i = 0; i < 10; i++)
@@ -485,7 +511,7 @@ public partial class MainWindow : Window
             if (stats.Received == 0) { LatencyResult.Text = "10 gói đều không phản hồi."; return; }
             LatencyResult.Text = $"TB {stats.AvgMs} ms · Min {stats.MinMs} · Max {stats.MaxMs} · Jitter {stats.JitterMs} ms · Mất {stats.LossRate:P0}";
             RenderLatencyChart(stats);
-            SetStatus($"Đo 10 gói ping tới {gateway}: {stats.QualityLabel}.");
+            SetStatus($"Ping {gateway}: {stats.QualityLabel}.");
         }
         catch (Exception ex) { LatencyResult.Text = ex.Message; }
         finally { LatencyButton.IsEnabled = true; }
@@ -511,29 +537,25 @@ public partial class MainWindow : Window
             WifiAdvisor.OpenRouterAdmin(ctx?.GatewayIp);
             SetStatus($"Đã mở trình duyệt tới http://{ctx?.GatewayIp ?? "192.168.1.1"} để bạn tự đăng nhập.");
         }
-        catch { SetStatus("Không mở được trình duyệt. Hãy truy cập http://192.168.1.1 thủ công."); }
+        catch { SetStatus("Không mở được trình duyệt. Truy cập http://192.168.1.1 thủ công."); }
     }
 
     void UpdateKpiCards(ActiveWifiContext? ctx, LatencyStats? lat, SecurityAuditReport? sec, bool hasThreat)
     {
         if (ctx is not null)
         {
-            KpiSignalText.Text = $"{ctx.SignalPercent}%";
-            KpiSignalBar.Value = ctx.SignalPercent;
-            KpiSignalBar.Foreground = new SolidColorBrush(ctx.SignalPercent >= 70 ? Color.FromRgb(13, 148, 136) : (ctx.SignalPercent >= 45 ? Color.FromRgb(217, 119, 6) : Color.FromRgb(220, 38, 38)));
-            KpiSpeedText.Text = $"{ctx.LinkMbps} Mbps";
-            KpiBandText.Text = $"{ctx.Band} · Kênh {(ctx.Channel > 0 ? ctx.Channel.ToString() : "?")} · {ctx.RadioType}";
-        }
-        if (lat is not null)
-        {
-            KpiLatencyText.Text = lat.Received > 0 ? $"{lat.AvgMs} ms" : "Mất gói";
-            KpiJitterText.Text = $"Jitter {lat.JitterMs} ms · Mất {lat.LossRate:P0}";
+            HomeKpiSpeed.Text = $"{ctx.LinkMbps} Mbps";
+            bool openNet = ctx.Security.Equals("Mở", StringComparison.OrdinalIgnoreCase);
+            if (sec is null)
+            {
+                HomeKpiSecurity.Text = openNet ? "⚠ Mạng mở" : "✓ An toàn";
+                HomeKpiSecurity.Foreground = new SolidColorBrush(openNet ? Color.FromRgb(251, 191, 36) : Color.FromRgb(52, 211, 153));
+            }
         }
         if (sec is not null)
         {
-            KpiSecurityText.Text = $"{sec.PassedCount}/{sec.TotalCount}";
-            KpiThreatText.Text = hasThreat ? "CẢNH BÁO TẤN CÔNG!" : "ARP & Evil Twin an toàn";
-            KpiThreatText.Foreground = new SolidColorBrush(hasThreat ? Color.FromRgb(220, 38, 38) : Color.FromRgb(13, 148, 136));
+            HomeKpiSecurity.Text = hasThreat ? "⚠ Cảnh báo" : (sec.PassedCount >= 4 ? "✓ An toàn" : $"⚠ {sec.PassedCount}/{sec.TotalCount}");
+            HomeKpiSecurity.Foreground = new SolidColorBrush(hasThreat ? Color.FromRgb(248, 113, 113) : (sec.PassedCount >= 4 ? Color.FromRgb(52, 211, 153) : Color.FromRgb(251, 191, 36)));
         }
     }
 
@@ -548,11 +570,11 @@ public partial class MainWindow : Window
         int maxCh = band == "2.4 GHz" ? 13 : 165;
         double MapX(int ch) => 16 + ((double)(Math.Clamp(ch, minCh, maxCh) - minCh) / Math.Max(1, maxCh - minCh)) * (w - 32);
 
-        ChannelChartCanvas.Children.Add(new Line { X1 = 10, Y1 = h, X2 = w - 10, Y2 = h, Stroke = new SolidColorBrush(Color.FromRgb(148, 163, 184)), StrokeThickness = 1 });
+        ChannelChartCanvas.Children.Add(new Line { X1 = 10, Y1 = h, X2 = w - 10, Y2 = h, Stroke = new SolidColorBrush(Color.FromRgb(71, 114, 168)), StrokeThickness = 1 });
         if (recommendedChannel > 0)
         {
             double rx = MapX(recommendedChannel);
-            ChannelChartCanvas.Children.Add(new Line { X1 = rx, Y1 = 6, X2 = rx, Y2 = h, Stroke = new SolidColorBrush(Color.FromRgb(16, 185, 129)), StrokeThickness = 1.5, StrokeDashArray = new DoubleCollection { 3, 3 } });
+            ChannelChartCanvas.Children.Add(new Line { X1 = rx, Y1 = 6, X2 = rx, Y2 = h, Stroke = new SolidColorBrush(Color.FromRgb(52, 211, 153)), StrokeThickness = 1.5, StrokeDashArray = new DoubleCollection { 3, 3 } });
         }
         foreach (var ap in onBand)
         {
@@ -563,14 +585,14 @@ public partial class MainWindow : Window
             var fig = new PathFigure { StartPoint = new Point(cx - halfW, h) };
             fig.Segments.Add(new QuadraticBezierSegment(new Point(cx, peakY - (h - peakY) * 0.55), new Point(cx + halfW, h), true));
             var geo = new PathGeometry(); geo.Figures.Add(fig);
-            var strokeColor = isSelf ? Color.FromRgb(13, 148, 136) : Color.FromRgb(234, 88, 12);
-            var fillColor = isSelf ? Color.FromArgb(65, 13, 148, 136) : Color.FromArgb(28, 234, 88, 12);
-            ChannelChartCanvas.Children.Add(new System.Windows.Shapes.Path { Data = geo, Stroke = new SolidColorBrush(strokeColor), StrokeThickness = isSelf ? 2.2 : 1.2, Fill = new SolidColorBrush(fillColor) });
+            var strokeColor = isSelf ? Color.FromRgb(34, 211, 238) : Color.FromRgb(251, 146, 60);
+            var fillColor = isSelf ? Color.FromArgb(80, 34, 211, 238) : Color.FromArgb(36, 251, 146, 60);
+            ChannelChartCanvas.Children.Add(new System.Windows.Shapes.Path { Data = geo, Stroke = new SolidColorBrush(strokeColor), StrokeThickness = isSelf ? 2.4 : 1.2, Fill = new SolidColorBrush(fillColor) });
         }
         int[] ticks = band == "2.4 GHz" ? new[] { 1, 6, 11 } : new[] { 36, 48, 149, 161 };
         foreach (int t in ticks)
         {
-            var lbl = new TextBlock { Text = t.ToString(), FontSize = 10, Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)) };
+            var lbl = new TextBlock { Text = t.ToString(), FontSize = 10, Foreground = new SolidColorBrush(Color.FromRgb(147, 178, 212)) };
             Canvas.SetLeft(lbl, MapX(t) - 8); Canvas.SetTop(lbl, h + 2);
             ChannelChartCanvas.Children.Add(lbl);
         }
@@ -584,8 +606,8 @@ public partial class MainWindow : Window
         double h = LatencyChartCanvas.Height - 18;
         long maxVal = Math.Max(20, stats.MaxMs);
         LatencyChartTitle.Text = $"Ping Modem · TB {stats.AvgMs} ms · Jitter {stats.JitterMs} ms (Max {stats.MaxMs} ms)";
-        LatencyChartCanvas.Children.Add(new Line { X1 = 8, Y1 = h, X2 = w - 8, Y2 = h, Stroke = new SolidColorBrush(Color.FromRgb(148, 163, 184)), StrokeThickness = 1 });
-        var poly = new Polyline { Stroke = new SolidColorBrush(stats.JitterMs >= 15 ? Color.FromRgb(217, 119, 6) : Color.FromRgb(13, 148, 136)), StrokeThickness = 2 };
+        LatencyChartCanvas.Children.Add(new Line { X1 = 8, Y1 = h, X2 = w - 8, Y2 = h, Stroke = new SolidColorBrush(Color.FromRgb(71, 114, 168)), StrokeThickness = 1 });
+        var poly = new Polyline { Stroke = new SolidColorBrush(stats.JitterMs >= 15 ? Color.FromRgb(251, 191, 36) : Color.FromRgb(34, 211, 238)), StrokeThickness = 2.2 };
         int n = stats.Samples.Count;
         for (int i = 0; i < n; i++)
         {
@@ -594,10 +616,10 @@ public partial class MainWindow : Window
             poly.Points.Add(new Point(x, y));
         }
         LatencyChartCanvas.Children.Add(poly);
-        var lblMin = new TextBlock { Text = $"Min {stats.MinMs}ms", FontSize = 10, Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)) };
+        var lblMin = new TextBlock { Text = $"Min {stats.MinMs}ms", FontSize = 10, Foreground = new SolidColorBrush(Color.FromRgb(147, 178, 212)) };
         Canvas.SetLeft(lblMin, 8); Canvas.SetTop(lblMin, h + 2);
         LatencyChartCanvas.Children.Add(lblMin);
-        var lblMax = new TextBlock { Text = $"Max {stats.MaxMs}ms", FontSize = 10, Foreground = new SolidColorBrush(Color.FromRgb(100, 116, 139)) };
+        var lblMax = new TextBlock { Text = $"Max {stats.MaxMs}ms", FontSize = 10, Foreground = new SolidColorBrush(Color.FromRgb(147, 178, 212)) };
         Canvas.SetLeft(lblMax, Math.Max(80, w - 65)); Canvas.SetTop(lblMax, h + 2);
         LatencyChartCanvas.Children.Add(lblMax);
     }
@@ -608,14 +630,13 @@ public partial class MainWindow : Window
         try
         {
             DiagnoseButton.IsEnabled = false;
-            SetStatus("Đang quét phổ kênh RF, đo Jitter RFC 3550 và phân tách lỗi Dual-Hop…");
+            SetStatus("Đang quét phổ kênh RF & đo Jitter RFC 3550…");
             var ctx = await WifiAdvisor.GetActiveWifiContextAsync();
             lastContext = ctx;
             if (ctx is null)
             {
                 DiagSummary.Text = "Chưa thấy adapter Wi-Fi đang kết nối.";
-                DiagFindings.Text = "Hãy bật Wi-Fi và kết nối mạng trước khi chạy chẩn đoán.";
-                SetStatus("Chưa kết nối Wi-Fi.");
+                DiagFindings.Text = "Hãy bật Wi-Fi trước khi chạy chẩn đoán.";
                 return;
             }
             var bssids = await WifiAdvisor.ScanBssidsAsync();
@@ -634,7 +655,7 @@ public partial class MainWindow : Window
             UpdateKpiCards(ctx, latency, null, false);
             if (chRec is not null) RenderChannelChart(bssids, ctx.Band, ctx.Channel, chRec.RecommendedChannel, ctx.ConnectedSsid);
             RenderLatencyChart(latency);
-            SetStatus("Chẩn đoán RF & Jitter RFC 3550 hoàn tất (chỉ đọc).");
+            SetStatus("Chẩn đoán RF hoàn tất.");
         }
         catch (Exception ex) { SetStatus($"Lỗi chẩn đoán: {ex.Message}"); }
         finally { DiagnoseButton.IsEnabled = true; }
@@ -653,9 +674,7 @@ public partial class MainWindow : Window
                 r.Reachable
                     ? $"{i + 1}. {r.Provider} ({r.PrimaryIp}): P50 {r.P50Ms:0.#} ms · P95 {r.P95Ms:0.#} ms{(i == 0 ? " ← Nhanh nhất" : "")}"
                     : $"{i + 1}. {r.Provider} ({r.PrimaryIp}): Không phản hồi"));
-            SetStatus(fastestDns is not null
-                ? $"DNS nhanh nhất: {fastestDns.Provider} ({fastestDns.PrimaryIp}, P50 {fastestDns.P50Ms:0.#} ms)."
-                : "Không đo được máy chủ DNS.");
+            SetStatus(fastestDns is not null ? $"DNS nhanh nhất: {fastestDns.Provider} ({fastestDns.P50Ms:0.#} ms)." : "Không đo được DNS.");
         }
         catch (Exception ex) { DnsRaceText.Text = $"Lỗi đo DNS: {ex.Message}"; }
         finally { DnsRaceButton.IsEnabled = true; }
@@ -668,7 +687,7 @@ public partial class MainWindow : Window
         try
         {
             AuditSecurityButton.IsEnabled = false;
-            SetStatus("Đang kiểm tra 5 tiêu chí bảo mật, bảng ARP và Evil Twin…");
+            SetStatus("Đang quét 5 tiêu chí bảo mật, ARP Spoofing & Evil Twin…");
             var ctx = await WifiAdvisor.GetActiveWifiContextAsync();
             lastContext = ctx;
             var report = await WifiAdvisor.AuditPublicWifiSecurityAsync(ctx);
@@ -676,10 +695,10 @@ public partial class MainWindow : Window
             bool anyThreat = arpAlert.HasThreat || evilAlert.HasThreat;
             SecurityScoreText.Text = report.Summary;
             ThreatStatusText.Text = $"• {arpAlert.Title}: {arpAlert.Detail}\n• {evilAlert.Title}: {evilAlert.Detail}";
-            ThreatStatusText.Foreground = new SolidColorBrush(anyThreat ? Color.FromRgb(220, 38, 38) : Color.FromRgb(13, 148, 136));
+            ThreatStatusText.Foreground = new SolidColorBrush(anyThreat ? Color.FromRgb(248, 113, 113) : Color.FromRgb(52, 211, 153));
             SecurityDetailsText.Text = string.Join("\n", report.Items.Select(i => $"{(i.Passed ? "[Đạt]" : "[Cần bật]")} {i.Name}: {i.Detail}"));
             UpdateKpiCards(ctx, null, report, anyThreat);
-            SetStatus(anyThreat ? "CẢNH BÁO: Phát hiện dấu hiệu bất thường trên mạng Wi-Fi!" : "Hoàn tất kiểm tra bảo mật & mối đe dọa.");
+            SetStatus(anyThreat ? "CẢNH BÁO: Phát hiện dấu hiệu bất thường trên mạng Wi-Fi!" : "Bảo mật mạng an toàn.");
         }
         catch (Exception ex) { SetStatus($"Lỗi kiểm tra bảo mật: {ex.Message}"); }
         finally { AuditSecurityButton.IsEnabled = true; }
@@ -697,11 +716,11 @@ public partial class MainWindow : Window
             + "• Bật TCP Auto-Tuning (normal) & RSS\n"
             + (useDns ? $"• Đặt DNS {dnsLabel} + mã hóa DoH\n" : "")
             + "• Xóa bộ nhớ đệm DNS (flushdns)\n\nBạn có đồng ý không?";
-        if (MessageBox.Show(confirm, "Xác nhận tăng tốc Wi-Fi", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(confirm, "Xác nhận tối ưu nhanh", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         try
         {
             BoostButton.IsEnabled = false;
-            SetStatus("Đang áp dụng tối ưu tốc độ Wi-Fi…");
+            SetStatus("Đang áp dụng tối ưu tốc độ…");
             var (ok, msg) = await WifiAdvisor.ApplySpeedBoostAsync(ctx.InterfaceAlias, useDns && fastestDns is null);
             if (ok && useDns && fastestDns is not null)
             {
@@ -754,8 +773,9 @@ public partial class MainWindow : Window
 
     void AutoHealStart_Click(object sender, RoutedEventArgs e)
     {
-        autoHealer.Start(AutoHealStrongest.IsChecked == true, msg => Dispatcher.Invoke(() => { AutoHealStatus.Text = msg; SetStatus(msg); }));
+        autoHealer.Start(AutoHealStrongest.IsChecked == true, msg => Dispatcher.Invoke(() => { AutoHealStatus.Text = msg; UpdateBottomBar(); }));
         AutoHealStartButton.IsEnabled = false; AutoHealStopButton.IsEnabled = true; AutoHealStrongest.IsEnabled = false;
+        UpdateBottomBar("Auto-Heal đã bật");
     }
 
     void AutoHealStop_Click(object sender, RoutedEventArgs e)
@@ -763,7 +783,7 @@ public partial class MainWindow : Window
         autoHealer.Stop();
         AutoHealStartButton.IsEnabled = true; AutoHealStopButton.IsEnabled = false; AutoHealStrongest.IsEnabled = true;
         AutoHealStatus.Text = "Đã tắt giám sát Auto-Heal.";
-        SetStatus("Đã dừng Auto-Heal.");
+        UpdateBottomBar("Auto-Heal đã tắt");
     }
 
     async void HealNow_Click(object sender, RoutedEventArgs e)
@@ -777,6 +797,7 @@ public partial class MainWindow : Window
             AutoHealStatus.Text = msg; SetStatus(msg);
             await Task.Delay(1500);
             Scan(); LinkInfo_Load();
+            await RefreshKpiSnapshotAsync();
         }
         catch (Exception ex) { AutoHealStatus.Text = $"Lỗi khắc phục: {ex.Message}"; }
         finally { HealNowButton.IsEnabled = true; }
@@ -784,7 +805,10 @@ public partial class MainWindow : Window
 
     void BluetoothReceiver_Status(string message) => Dispatcher.Invoke(() => { ReceiveStatus.Text = message; SetStatus(message); });
 
-    async void ReceiveStart_Click(object sender, RoutedEventArgs e)
+    async void ReceiveStart_Click(object sender, RoutedEventArgs e) => await StartBluetoothReceiverAsync();
+    void ReceiveStop_Click(object sender, RoutedEventArgs e) => StopBluetoothReceiver();
+
+    async Task StartBluetoothReceiverAsync()
     {
         try
         {
@@ -792,20 +816,27 @@ public partial class MainWindow : Window
             BluetoothReceiver.StatusChanged -= BluetoothReceiver_Status;
             BluetoothReceiver.StatusChanged += BluetoothReceiver_Status;
             await BluetoothReceiver.StartAsync();
+            ReceiveStart.IsEnabled = false; ReceiveStop.IsEnabled = true;
+            suppressSyncToggle = true; BottomSyncToggle.IsChecked = true; suppressSyncToggle = false;
+            ReceiveStatus.Text = BluetoothReceiver.LastStatus;
+            SetStatus(BluetoothReceiver.LastStatus);
         }
-        catch { ReceiveStatus.Text = "Không mở được dịch vụ nhận Bluetooth."; return; }
-        ReceiveStart.IsEnabled = false; ReceiveStop.IsEnabled = true;
-        ReceiveStatus.Text = BluetoothReceiver.LastStatus;
-        SetStatus(BluetoothReceiver.LastStatus);
+        catch
+        {
+            suppressSyncToggle = true; BottomSyncToggle.IsChecked = false; suppressSyncToggle = false;
+            ReceiveStatus.Text = "Không mở được dịch vụ đồng bộ Bluetooth.";
+            SetStatus("Không mở được đồng bộ Bluetooth.");
+        }
     }
 
-    void ReceiveStop_Click(object sender, RoutedEventArgs e)
+    void StopBluetoothReceiver()
     {
         BluetoothReceiver.Stop();
         BluetoothReceiver.StatusChanged -= BluetoothReceiver_Status;
         ReceiveStart.IsEnabled = true; ReceiveStop.IsEnabled = false;
+        suppressSyncToggle = true; BottomSyncToggle.IsChecked = false; suppressSyncToggle = false;
         ReceiveStatus.Text = BluetoothReceiver.LastStatus;
-        SetStatus(BluetoothReceiver.LastStatus);
+        SetStatus("Đã tắt đồng bộ đa thiết bị.");
     }
 
     async void Connect_Click(object sender, RoutedEventArgs e) => await Transfer(true);

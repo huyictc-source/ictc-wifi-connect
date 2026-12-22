@@ -5,7 +5,12 @@ using System.Text;
 using System.Xml.Linq;
 namespace ICTC.WifiConnect;
 
-internal sealed record WifiNetwork(string Ssid, int SignalValue, string Signal, string Security, string State);
+internal sealed record WifiNetwork(string Ssid, int SignalValue, string Signal, string Security, string State)
+{
+    public bool IsConnected => State == "Đang kết nối";
+    public string ActionLabel => IsConnected ? "✓ Đã kết nối" : "Kết nối";
+    public string SecurityGlyph => Security == "Mở" ? "\uE785" : "\uE72E";
+}
 internal sealed record WifiProfile(int Priority, string Name) { public string PriorityLabel => $"#{Priority}"; }
 
 internal static class NativeWifi
