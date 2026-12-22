@@ -1,6 +1,19 @@
-# ICTC WIFI CONNECT 0.3.0 Pro — phiên bản thử nghiệm
+# ICTC WIFI CONNECT 0.4.0 Pro — phiên bản thử nghiệm
 
 Ứng dụng Windows và Android cho phép nhập SSID, mật khẩu WPA2-Personal trên Windows một lần, kết nối Windows và gửi cấu hình trực tiếp đến một điện thoại đã ghép nối. Android tiếp nhận cấu hình bằng WifiNetworkSuggestion. Không có máy chủ, không yêu cầu root, không truy xuất mật khẩu đã lưu trên PC.
+
+## Có gì mới trong 0.4.0 Pro
+- **Nâng cấp UI/UX (Windows & Android):**
+  - Windows: Hàng **4 thẻ KPI** (Tín hiệu + thanh sóng màu, Tốc độ & Băng tần, Độ ổn định Ping/Jitter, Bảo mật công cộng) và **2 biểu đồ trực quan** không cần thư viện ngoài (**Biểu đồ phổ kênh RF 2.4/5 GHz** dạng parabol + **Sparkline 20 gói Ping**).
+  - Android: Chuyển sang **Bottom Navigation 3 Tab** (`Tổng quan` · `Chia sẻ` · `Bảo mật`) với lưới 4 thẻ KPI ngay màn hình đầu.
+- **6 Thuật toán nâng cao tích hợp trực tiếp:**
+  1. **Weighted RF Channel Scoring (CCI + ACI):** Chấm điểm nhiễu kênh theo công suất tuyến tính và mặt nạ chồng lấn phổ 802.11.
+  2. **Auto-Heal EWMA + Hysteresis + Exponential Backoff:** Chống nhảy sóng qua lại giữa modem chính và cục Mesh nhà sau.
+  3. **RFC 3550 Smoothed Jitter + Dual-Hop Probe:** Phân tách rõ lỗi Wi-Fi trong nhà (Gateway) vs lỗi đường truyền quang VNPT/ISP (`1.1.1.1`).
+  4. **Multi-Probe DNS Racing:** Đo đua P50/P95 song song tới Cloudflare, Google, Quad9, OpenDNS và áp dụng DNS thắng cuộc + DoH.
+  5. **Phát hiện tấn công Wi-Fi công cộng:** Cảnh báo **ARP Spoofing / đổi MAC Gateway** và **Evil Twin** (trạm giả mạo trùng SSID hạ cấp xuống Mở).
+  6. **Kho sao lưu Wi-Fi mã hóa (`.ictcvault`):** Mã hóa cấu hình Wi-Fi bằng **PBKDF2-HMAC-SHA256 (600.000 vòng) + AES-256-GCM** với mật khẩu chủ.
+- **Đóng gói chuẩn hóa:** Script `package-release.ps1` xuất bộ cài vào `releases/v<version>/` kèm `CAI_DAT_WINDOWS.bat` (cài 1 chạm tạo shortcut Desktop/Start Menu), ZIP portable, APK và `SHA256SUMS.txt`.
 
 ## Có gì mới trong 0.3.0 Pro
 - **Mục mới "Tối ưu & Bảo mật" trên Windows** (thanh bên trái 4 mục):

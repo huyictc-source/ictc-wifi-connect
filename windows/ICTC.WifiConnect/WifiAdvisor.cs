@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -268,6 +269,96 @@ internal static class WifiAdvisor
             : (false, msg);
     }
 
+    private static readonly (string Name, string Primary, string Secondary, string Doh)[] DnsCandidates =
+    {
+        ("Cloudflare", "1.1.1.1", "1.0.0.1", "https://cloudflare-dns.com/dns-query"),
+        ("Google", "8.8.8.8", "8.8.4.4", "https://dns.google/dns-query"),
+        ("Quad9", "9.9.9.9", "149.112.112.112", "https://dns.quad9.net/dns-query"),
+        ("OpenDNS", "208.67.222.222", "208.67.220.220", "https://doh.opendns.com/dns-query")
+    };
+
+    private static string? _lastKnownGatewayIp;
+    private static string? _lastKnownGatewayMac;
+
+    internal static async Task<List<DnsRaceResult>> RaceDnsProvidersAsync()
+    {
+        var tasks = DnsCandidates.Select(async c =>
+        {
+            var timings = new List<double>();
+            for (int i = 0; i < 4; i++)
+            {
+                var sw = Stopwatch.StartNew();
+                try
+                {
+                    using var tcp = new TcpClient();
+                    using var cts = new CancellationTokenSource(1200);
+                    await tcp.ConnectAsync(IPAddress.Parse(c.Primary), 443, cts.Token);
+                    sw.Stop();
+                    timings.Add(sw.Elapsed.TotalMilliseconds);
+                }
+                catch { }
+            }
+            bool reachable = timings.Count > 0;
+            return new DnsRaceResult(
+                c.Name, c.Primary, c.Secondary, c.Doh,
+                WifiAdvisorLogic.Percentile(timings, 0.50),
+                WifiAdvisorLogic.Percentile(timings, 0.95),
+                reachable);
+        });
+
+        var results = await Task.WhenAll(tasks);
+        return WifiAdvisorLogic.RankDnsResults(results);
+    }
+
+    internal static async Task<(bool Ok, string Message)> ApplyCustomDnsAsync(string interfaceAlias, DnsRaceResult dns)
+    {
+        if (!WifiAdvisorLogic.IsSafeInterfaceAlias(interfaceAlias))
+            return (false, "Tên card mạng Wi-Fi không hợp lệ.");
+
+        var sb = new StringBuilder();
+        sb.AppendLine("$ErrorActionPreference = 'SilentlyContinue'");
+        sb.AppendLine($"Set-DnsClientServerAddress -InterfaceAlias '{interfaceAlias}' -ServerAddresses ('{dns.PrimaryIp}','{dns.SecondaryIp}')");
+        sb.AppendLine("if (Get-Command Add-DnsClientDohServerAddress -ErrorAction SilentlyContinue) {");
+        sb.AppendLine($"  Add-DnsClientDohServerAddress -ServerAddress '{dns.PrimaryIp}' -DohTemplate '{dns.DohTemplate}' -AllowFallbackToUdp $true -AutoUpgrade $true");
+        sb.AppendLine($"  Add-DnsClientDohServerAddress -ServerAddress '{dns.SecondaryIp}' -DohTemplate '{dns.DohTemplate}' -AllowFallbackToUdp $true -AutoUpgrade $true");
+        sb.AppendLine("}");
+        sb.AppendLine("ipconfig /flushdns");
+        sb.AppendLine("exit 0");
+
+        var (ok, msg) = await RunElevatedScriptAsync(sb.ToString());
+        return ok
+            ? (true, $"Đã áp dụng DNS nhanh nhất: {dns.Provider} ({dns.PrimaryIp} / {dns.SecondaryIp}) + mã hóa DoH.")
+            : (false, msg);
+    }
+
+    internal static async Task<(ThreatAlert ArpAlert, ThreatAlert EvilTwinAlert)> RunPublicThreatScanAsync(ActiveWifiContext? ctx)
+    {
+        string arpOut = await RunReadCommandAsync("arp", "-a", 5000);
+        var entries = WifiAdvisorLogic.ParseArpTable(arpOut);
+        string? prevMac = (ctx?.GatewayIp is not null && ctx.GatewayIp == _lastKnownGatewayIp) ? _lastKnownGatewayMac : null;
+        var arpAlert = WifiAdvisorLogic.DetectArpSpoofing(entries, ctx?.GatewayIp, prevMac);
+
+        if (ctx?.GatewayIp is not null)
+        {
+            var gwEntry = entries.FirstOrDefault(e => e.IpAddress == ctx.GatewayIp);
+            if (gwEntry is not null)
+            {
+                _lastKnownGatewayIp = ctx.GatewayIp;
+                if (!arpAlert.HasThreat) _lastKnownGatewayMac = gwEntry.MacAddress;
+            }
+        }
+
+        var nearby = new List<(string Ssid, string Security, int Signal)>();
+        try
+        {
+            nearby = NativeWifi.Scan().Select(n => (n.Ssid, n.Security, n.SignalValue)).ToList();
+        }
+        catch { }
+
+        var evilAlert = WifiAdvisorLogic.DetectEvilTwin(ctx?.ConnectedSsid, ctx?.Security, nearby);
+        return (arpAlert, evilAlert);
+    }
+
     internal static void OpenRouterAdmin(string? gatewayIp)
     {
         string target = IPAddress.TryParse(gatewayIp, out var ip) && ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
@@ -356,15 +447,17 @@ internal sealed class WifiAutoHealer
 {
     private CancellationTokenSource? _cts;
     private DateTime _lastHealUtc = DateTime.MinValue;
+    private readonly AutoHealStateMachine _sm = new();
 
     internal bool IsRunning => _cts is not null && !_cts.IsCancellationRequested;
 
     internal void Start(bool preferStrongest, Action<string> onStatus)
     {
         Stop();
+        _sm.Reset();
         var cts = new CancellationTokenSource();
         _cts = cts;
-        onStatus($"[{DateTime.Now:HH:mm:ss}] Đã bật giám sát tự động khắc phục rớt mạng (kiểm tra mỗi 15 giây).");
+        onStatus($"[{DateTime.Now:HH:mm:ss}] Đã bật Auto-Heal (EWMA + Hysteresis chống nhảy sóng, kiểm tra mỗi 15 giây).");
 
         _ = Task.Run(async () =>
         {
@@ -373,16 +466,52 @@ internal sealed class WifiAutoHealer
             {
                 while (await timer.WaitForNextTickAsync(cts.Token))
                 {
-                    if ((DateTime.UtcNow - _lastHealUtc).TotalSeconds < 45) continue;
+                    if ((DateTime.UtcNow - _lastHealUtc).TotalSeconds < _sm.CurrentBackoffSeconds) continue;
                     try
                     {
-                        var (healed, msg) = await WifiAdvisor.HealConnectionOnceAsync(preferStrongest, forceReconnect: false);
-                        if (healed) _lastHealUtc = DateTime.UtcNow;
-                        onStatus(msg);
+                        var ctx = await WifiAdvisor.GetActiveWifiContextAsync();
+                        bool connected = ctx is not null && !string.IsNullOrEmpty(ctx.ConnectedSsid);
+                        bool hung = false;
+                        if (connected && !string.IsNullOrEmpty(ctx!.GatewayIp))
+                        {
+                            var ping = await WifiAdvisor.MeasureGatewayLatencyAsync(ctx.GatewayIp, 3);
+                            if (ping is not null && ping.Received == 0) hung = true;
+                        }
+
+                        var profiles = NativeWifi.Profiles().Select(p => p.Name).ToList();
+                        var visible = NativeWifi.Scan().Select(n => (n.Ssid, n.SignalValue)).ToList();
+                        var best = WifiAdvisorLogic.PickBestReconnectProfile(profiles, visible, preferStrongest);
+
+                        var (shouldSwitch, reason) = _sm.EvaluateSample(connected, hung, ctx?.SignalPercent ?? 0, best, ctx?.ConnectedSsid);
+                        if (!shouldSwitch)
+                        {
+                            onStatus($"[{DateTime.Now:HH:mm:ss}] {ctx?.ConnectedSsid ?? "Wi-Fi"}: {reason}");
+                            continue;
+                        }
+
+                        if (best is null)
+                        {
+                            _sm.RecordOutcome(false);
+                            onStatus($"[{DateTime.Now:HH:mm:ss}] Phát hiện {reason}, chưa thấy mạng đã lưu nào (thử lại sau {_sm.CurrentBackoffSeconds}s).");
+                            continue;
+                        }
+
+                        if (connected)
+                        {
+                            try { NativeWifi.Disconnect(); } catch { }
+                            await Task.Delay(1200, cts.Token);
+                        }
+                        NativeWifi.ConnectExistingProfile(best.ProfileName);
+                        try { await WifiAdvisor.RunReadCommandAsync("ipconfig", "/flushdns", 4000); } catch { }
+                        _lastHealUtc = DateTime.UtcNow;
+                        _sm.RecordOutcome(true);
+                        onStatus($"[{DateTime.Now:HH:mm:ss}] {reason} → Đã nối lại \"{best.ProfileName}\" (sóng {best.SignalPercent}%) & làm mới DNS.");
                     }
+                    catch (OperationCanceledException) { break; }
                     catch (Exception ex)
                     {
-                        onStatus($"[{DateTime.Now:HH:mm:ss}] Lỗi kiểm tra Auto-Heal: {ex.Message}");
+                        _sm.RecordOutcome(false);
+                        onStatus($"[{DateTime.Now:HH:mm:ss}] Lỗi Auto-Heal: {ex.Message} (backoff {_sm.CurrentBackoffSeconds}s)");
                     }
                 }
             }

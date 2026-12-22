@@ -3,5 +3,6 @@
  <ItemGroup>
   <Compile Include="../../windows/ICTC.WifiConnect/Protocol.cs" Link="Protocol.cs"/>
   <Compile Include="../../windows/ICTC.WifiConnect/WifiAdvisorLogic.cs" Link="WifiAdvisorLogic.cs"/>
+  <Compile Include="../../windows/ICTC.WifiConnect/WifiVault.cs" Link="WifiVault.cs"/>
  </ItemGroup>
 </Project>

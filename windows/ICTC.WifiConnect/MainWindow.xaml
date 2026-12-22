@@ -130,6 +130,19 @@
       </Border>
       <Border Style="{StaticResource Card}">
        <StackPanel>
+        <TextBlock Text="Kho sao lưu Wi-Fi mã hóa (.ictcvault · AES-256-GCM)" FontSize="18" FontWeight="Bold" Margin="0,0,0,6"/>
+        <TextBlock Text="Lưu tên mạng &amp; mật khẩu bạn vừa nhập ở trên vào tệp mã hóa bằng Mật khẩu chủ (PBKDF2 600.000 vòng + AES-256-GCM). Không bao giờ ghi mật khẩu dạng văn bản thuần ra đĩa." Foreground="#64788A" Margin="0,0,0,10"/>
+        <TextBlock Text="Mật khẩu chủ cho kho (.ictcvault, tối thiểu 8 ký tự)" FontWeight="SemiBold" Margin="0,0,0,5"/>
+        <PasswordBox x:Name="VaultMasterPass" MaxLength="128" Margin="0,0,0,10"/>
+        <WrapPanel Margin="0,0,0,8">
+         <Button Content="Lưu mạng đang nhập vào kho" Click="VaultSave_Click" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8"/>
+         <Button Content="Mở kho &amp; nạp mạng" Click="VaultLoad_Click" Margin="0,0,8,8"/>
+        </WrapPanel>
+        <TextBlock x:Name="VaultStatus" Text="Chọn Lưu để tạo/cập nhật tệp .ictcvault, hoặc Mở kho để điền nhanh trên máy mới." Foreground="#31485C" AutomationProperties.LiveSetting="Polite"/>
+       </StackPanel>
+      </Border>
+      <Border Style="{StaticResource Card}">
+       <StackPanel>
         <TextBlock Text="Mã QR chia sẻ Wi-Fi" FontSize="18" FontWeight="Bold" Margin="0,0,0,6"/>
         <TextBlock Text="Quét bằng camera điện thoại để tham gia mạng. Mã sinh từ nội dung vừa nhập, không lưu ra đĩa." Foreground="#64788A" Margin="0,0,0,10"/>
         <Image x:Name="QrImage" Width="260" Height="260" Stretch="Uniform" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,0,0,10" AutomationProperties.Name="Mã QR Wi-Fi"/>
@@ -179,15 +192,61 @@
    <TabItem Header="Tối ưu &amp; Bảo mật">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
      <StackPanel Margin="0,2,4,6">
+      <UniformGrid Columns="4" Margin="0,0,0,12">
+       <Border Background="White" CornerRadius="12" Padding="14" Margin="0,0,8,0" BorderBrush="#DFE7EE" BorderThickness="1">
+        <StackPanel>
+         <TextBlock Text="TÍN HIỆU WI-FI" FontSize="11" FontWeight="Bold" Foreground="#64788A"/>
+         <TextBlock x:Name="KpiSignalText" Text="—" FontSize="22" FontWeight="Bold" Foreground="#0D3144" Margin="0,4,0,6"/>
+         <ProgressBar x:Name="KpiSignalBar" Height="6" Minimum="0" Maximum="100" Value="0" Foreground="#087F83" Background="#E6F0F4" BorderThickness="0"/>
+        </StackPanel>
+       </Border>
+       <Border Background="White" CornerRadius="12" Padding="14" Margin="0,0,8,0" BorderBrush="#DFE7EE" BorderThickness="1">
+        <StackPanel>
+         <TextBlock Text="TỐC ĐỘ &amp; BĂNG TẦN" FontSize="11" FontWeight="Bold" Foreground="#64788A"/>
+         <TextBlock x:Name="KpiSpeedText" Text="—" FontSize="22" FontWeight="Bold" Foreground="#0D3144" Margin="0,4,0,2"/>
+         <TextBlock x:Name="KpiBandText" Text="Chưa đo" FontSize="12" Foreground="#64788A"/>
+        </StackPanel>
+       </Border>
+       <Border Background="White" CornerRadius="12" Padding="14" Margin="0,0,8,0" BorderBrush="#DFE7EE" BorderThickness="1">
+        <StackPanel>
+         <TextBlock Text="ĐỘ ỔN ĐỊNH (JITTER)" FontSize="11" FontWeight="Bold" Foreground="#64788A"/>
+         <TextBlock x:Name="KpiLatencyText" Text="—" FontSize="22" FontWeight="Bold" Foreground="#0D3144" Margin="0,4,0,2"/>
+         <TextBlock x:Name="KpiJitterText" Text="RFC 3550" FontSize="12" Foreground="#64788A"/>
+        </StackPanel>
+       </Border>
+       <Border Background="White" CornerRadius="12" Padding="14" BorderBrush="#DFE7EE" BorderThickness="1">
+        <StackPanel>
+         <TextBlock Text="BẢO MẬT CÔNG CỘNG" FontSize="11" FontWeight="Bold" Foreground="#64788A"/>
+         <TextBlock x:Name="KpiSecurityText" Text="—/5" FontSize="22" FontWeight="Bold" Foreground="#0D3144" Margin="0,4,0,2"/>
+         <TextBlock x:Name="KpiThreatText" Text="ARP &amp; Evil Twin" FontSize="12" Foreground="#64788A"/>
+        </StackPanel>
+       </Border>
+      </UniformGrid>
       <Border Style="{StaticResource Card}">
        <StackPanel>
-        <TextBlock Text="Chẩn đoán Wi-Fi &amp; nhiễu kênh (Chỉ đọc)" FontSize="18" FontWeight="Bold" Margin="0,0,0,6"/>
-        <TextBlock Text="Phân tích băng tần 2.4/5 GHz, kênh sóng hàng xóm gây nhiễu, Jitter/mất gói tới modem và gợi ý kênh tối ưu. Không tự ý thay đổi cấu hình khi bạn chưa đồng ý." Foreground="#64788A" Margin="0,0,0,12"/>
+        <TextBlock Text="Chẩn đoán Wi-Fi, Phổ kênh RF &amp; Phân tách lỗi (Chỉ đọc)" FontSize="18" FontWeight="Bold" Margin="0,0,0,6"/>
+        <TextBlock Text="Thuật toán chấm điểm nhiễu RF (CCI+ACI), đo Jitter chuẩn RFC 3550 và vẽ đồ thị phổ kênh + đường ping. Không tự ý sửa cấu hình." Foreground="#64788A" Margin="0,0,0,10"/>
+        <CheckBox x:Name="DualHopCheck" Content="Đo kèm Internet (1.1.1.1) để phân tách lỗi Wi-Fi nhà vs lỗi đường quang VNPT" IsChecked="True" Margin="0,0,0,10"/>
         <WrapPanel Margin="0,0,0,10">
-         <Button x:Name="DiagnoseButton" Content="Chẩn đoán toàn diện" Click="Diagnose_Click" Style="{StaticResource PrimaryButton}"/>
-         <Button x:Name="OpenRouterButton" Content="Mở trang Modem (tự đăng nhập)" Click="OpenRouter_Click"/>
+         <Button x:Name="DiagnoseButton" Content="Chẩn đoán toàn diện" Click="Diagnose_Click" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8"/>
+         <Button x:Name="OpenRouterButton" Content="Mở trang Modem (tự đăng nhập)" Click="OpenRouter_Click" Margin="0,0,8,8"/>
         </WrapPanel>
-        <TextBlock x:Name="DiagSummary" Text="Bấm Chẩn đoán toàn diện để quét kênh, đo Jitter và tìm nguyên nhân chập chờn." FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite"/>
+        <TextBlock x:Name="DiagSummary" Text="Bấm Chẩn đoán toàn diện để quét phổ kênh RF, đo Jitter RFC 3550 và tìm nguyên nhân chập chờn." FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite"/>
+        <Grid Margin="0,4,0,10">
+         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+         <Border Grid.Column="0" Background="#F7FAFC" BorderBrush="#DCE5EC" BorderThickness="1" CornerRadius="10" Padding="10">
+          <StackPanel>
+           <TextBlock x:Name="ChannelChartTitle" Text="Phổ kênh Wi-Fi (Trọng số RF)" FontSize="12" FontWeight="Bold" Foreground="#31485C" Margin="0,0,0,6"/>
+           <Canvas x:Name="ChannelChartCanvas" Height="115" ClipToBounds="True"/>
+          </StackPanel>
+         </Border>
+         <Border Grid.Column="2" Background="#F7FAFC" BorderBrush="#DCE5EC" BorderThickness="1" CornerRadius="10" Padding="10">
+          <StackPanel>
+           <TextBlock x:Name="LatencyChartTitle" Text="Độ trễ 20 gói Ping tới Modem (ms)" FontSize="12" FontWeight="Bold" Foreground="#31485C" Margin="0,0,0,6"/>
+           <Canvas x:Name="LatencyChartCanvas" Height="115" ClipToBounds="True"/>
+          </StackPanel>
+         </Border>
+        </Grid>
         <TextBlock x:Name="DiagFindings" Text="" Foreground="#31485C" Margin="0,0,0,10"/>
         <Border Background="#F4F8FB" CornerRadius="10" Padding="14" Margin="0,0,0,4">
          <StackPanel>
@@ -199,26 +258,29 @@
       </Border>
       <Border Style="{StaticResource Card}">
        <StackPanel>
-        <TextBlock Text="Tăng tốc Wi-Fi tối đa trên máy tính" FontSize="18" FontWeight="Bold" Margin="0,0,0,6"/>
-        <TextBlock Text="Tắt tiết kiệm điện card Wi-Fi (giảm rớt mạng), bật TCP Auto-Tuning &amp; RSS, cấu hình DNS siêu tốc Cloudflare 1.1.1.1 + mã hóa DoH và xóa cache DNS. Luôn hỏi xác nhận trước khi áp dụng." Foreground="#64788A" Margin="0,0,0,12"/>
-        <CheckBox x:Name="BoostUseDns" Content="Dùng DNS nhanh &amp; mã hóa Cloudflare 1.1.1.1 / 1.0.0.1 (khuyến nghị)" IsChecked="True" Margin="0,0,0,12"/>
+        <TextBlock Text="Đua tốc độ DNS &amp; Tăng tốc Wi-Fi tối đa" FontSize="18" FontWeight="Bold" Margin="0,0,0,6"/>
+        <TextBlock Text="Đo P50/P95 song song tới Cloudflare, Google, Quad9, OpenDNS để tìm DNS nhanh nhất tại mạng nhà bạn, kết hợp tắt tiết kiệm điện card Wi-Fi và tối ưu TCP/RSS." Foreground="#64788A" Margin="0,0,0,10"/>
+        <TextBlock x:Name="DnsRaceText" Text="Bấm Đo đua DNS để tìm máy chủ DNS nhanh và ổn định nhất hiện tại." Foreground="#31485C" Margin="0,0,0,10" AutomationProperties.LiveSetting="Polite"/>
+        <CheckBox x:Name="BoostUseDns" Content="Áp dụng kèm DNS nhanh nhất &amp; mã hóa DoH (mặc định Cloudflare 1.1.1.1)" IsChecked="True" Margin="0,0,0,10"/>
         <WrapPanel>
-         <Button x:Name="BoostButton" Content="Áp dụng tăng tốc tối đa" Click="Boost_Click" Style="{StaticResource PrimaryButton}"/>
-         <Button x:Name="RestoreHomeButton" Content="Khôi phục mạng nhà (DHCP/Private)" Click="RestoreHome_Click"/>
+         <Button x:Name="DnsRaceButton" Content="Đo đua DNS nhanh nhất" Click="DnsRace_Click" Margin="0,0,8,8"/>
+         <Button x:Name="BoostButton" Content="Áp dụng tăng tốc tối đa" Click="Boost_Click" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8"/>
+         <Button x:Name="RestoreHomeButton" Content="Khôi phục mạng nhà (DHCP/Private)" Click="RestoreHome_Click" Margin="0,0,8,8"/>
         </WrapPanel>
        </StackPanel>
       </Border>
       <Border Style="{StaticResource Card}">
        <StackPanel>
-        <TextBlock Text="Lá chắn bảo mật Wi-Fi công cộng" FontSize="18" FontWeight="Bold" Margin="0,0,0,6"/>
-        <TextBlock Text="Kiểm tra và bảo vệ máy tính khi dùng Wi-Fi quán cafe, sân bay, khách sạn: chuyển hồ sơ mạng sang Public, bật tường lửa chặn kết nối đến, tắt chia sẻ file/dò mạng và bật DNS mã hóa DoH." Foreground="#64788A" Margin="0,0,0,12"/>
-        <TextBlock x:Name="SecurityScoreText" Text="Bấm Kiểm tra bảo mật để đánh giá kết nối hiện tại." FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite"/>
+        <TextBlock Text="Lá chắn Wi-Fi công cộng &amp; Phát hiện tấn công (ARP / Evil Twin)" FontSize="18" FontWeight="Bold" Margin="0,0,0,6"/>
+        <TextBlock Text="Chấm điểm bảo mật, phát hiện giả mạo MAC Gateway (ARP Spoofing/MITM) và trạm Wi-Fi giả mạo hạ cấp bảo mật (Evil Twin), kèm bảo vệ 1 chạm." Foreground="#64788A" Margin="0,0,0,10"/>
+        <TextBlock x:Name="SecurityScoreText" Text="Bấm Kiểm tra bảo mật &amp; mối đe dọa để đánh giá kết nối hiện tại." FontWeight="SemiBold" Margin="0,0,0,6" AutomationProperties.LiveSetting="Polite"/>
+        <TextBlock x:Name="ThreatStatusText" Text="" FontWeight="SemiBold" Foreground="#066A6D" Margin="0,0,0,8"/>
         <TextBlock x:Name="SecurityDetailsText" Text="" Foreground="#31485C" Margin="0,0,0,12"/>
         <WrapPanel>
-         <Button x:Name="AuditSecurityButton" Content="Kiểm tra bảo mật" Click="AuditSecurity_Click"/>
-         <Button x:Name="ShieldButton" Content="Bật lá chắn Wi-Fi công cộng" Click="Shield_Click" Style="{StaticResource PrimaryButton}"/>
-         <Button Content="MAC ngẫu nhiên" Click="WifiSettings_Click"/>
-         <Button Content="Cài đặt VPN" Click="VpnSettings_Click"/>
+         <Button x:Name="AuditSecurityButton" Content="Kiểm tra bảo mật &amp; ARP/Evil Twin" Click="AuditSecurity_Click" Margin="0,0,8,8"/>
+         <Button x:Name="ShieldButton" Content="Bật lá chắn Wi-Fi công cộng" Click="Shield_Click" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8"/>
+         <Button Content="MAC ngẫu nhiên" Click="WifiSettings_Click" Margin="0,0,8,8"/>
+         <Button Content="Cài đặt VPN" Click="VpnSettings_Click" Margin="0,0,8,8"/>
         </WrapPanel>
        </StackPanel>
       </Border>
@@ -245,6 +307,6 @@
     </ScrollViewer>
    </TabItem>
   </TabControl>
-  <Border Grid.Row="2" Background="White" Padding="26,12"><TextBlock Text="Kết nối cục bộ qua Bluetooth · Chẩn đoán &amp; bảo mật Wi-Fi · 0.3.0 Pro" Foreground="#6B7C8B" FontSize="12"/></Border>
+  <Border Grid.Row="2" Background="White" Padding="26,12"><TextBlock Text="Kết nối cục bộ qua Bluetooth · Chẩn đoán RF, Auto-Heal &amp; Bảo mật Wi-Fi · 0.4.0 Pro" Foreground="#6B7C8B" FontSize="12"/></Border>
  </Grid>
 </Window>

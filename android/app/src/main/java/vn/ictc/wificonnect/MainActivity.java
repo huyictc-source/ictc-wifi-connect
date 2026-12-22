@@ -29,7 +29,7 @@ import java.util.*;
 public final class MainActivity extends Activity {
  private final List<BluetoothDevice> devices=new ArrayList<>();
  private final List<WifiNetworkSuggestion> currentSuggestions=new ArrayList<>();
- private Spinner picker; private TextView status,statusPill; private Button start,stop; private ListView suggestionList; private ImageView qrView; private Spinner pcPicker; private EditText inSsid,inPass; private TextView speedInfo,securityInfo; private android.content.SharedPreferences prefs;
+ private Spinner picker; private TextView status,statusPill; private Button start,stop; private ListView suggestionList; private ImageView qrView; private Spinner pcPicker; private EditText inSsid,inPass; private TextView speedInfo,securityInfo,kpiSpeed,kpiSignal,kpiBand,kpiSec; private ScrollView tabOverview,tabShare,tabSecurity; private Button navOverview,navShare,navSecurity; private android.content.SharedPreferences prefs;
  private final android.content.SharedPreferences.OnSharedPreferenceChangeListener listener=(p,k)->runOnUiThread(this::update);
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  TextView text(String t,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(t);v.setTextSize(size);v.setTextColor(color);if(bold)v.setTypeface(null,Typeface.BOLD);return v;}
@@ -39,63 +39,127 @@ public final class MainActivity extends Activity {
  void add(LinearLayout l,View v,int margin){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(margin);l.addView(v,p);}
  void addWrap(LinearLayout l,View v,int margin){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);p.bottomMargin=dp(margin);l.addView(v,p);}
  LinearLayout card(LinearLayout root){LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setPadding(dp(18),dp(18),dp(18),dp(18));GradientDrawable g=bg(Color.WHITE,16);g.setStroke(dp(1),0xffdfe7ee);c.setBackground(g);add(root,c,16);return c;}
+ LinearLayout kpiTile(LinearLayout row,String label,TextView valueView){
+  LinearLayout t=new LinearLayout(this);t.setOrientation(LinearLayout.VERTICAL);t.setPadding(dp(14),dp(12),dp(14),dp(12));
+  GradientDrawable g=bg(Color.WHITE,14);g.setStroke(dp(1),0xffdfe7ee);t.setBackground(g);
+  add(t,text(label,11,0xff64788a,true),4);add(t,valueView,0);
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1f);lp.setMargins(dp(4),dp(4),dp(4),dp(4));
+  row.addView(t,lp);return t;
+ }
+ Button navButton(String label,int idx){
+  Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextSize(13);b.setMinHeight(dp(48));
+  b.setBackgroundColor(Color.TRANSPARENT);b.setOnClickListener(v->selectTab(idx));
+  return b;
+ }
+ void selectTab(int idx){
+  if(tabOverview!=null)tabOverview.setVisibility(idx==0?View.VISIBLE:View.GONE);
+  if(tabShare!=null)tabShare.setVisibility(idx==1?View.VISIBLE:View.GONE);
+  if(tabSecurity!=null)tabSecurity.setVisibility(idx==2?View.VISIBLE:View.GONE);
+  Button[] navs={navOverview,navShare,navSecurity};
+  for(int i=0;i<navs.length;i++){
+   if(navs[i]==null)continue;
+   boolean active=i==idx;
+   navs[i].setTextColor(active?0xff087f83:0xff64788a);
+   navs[i].setTypeface(null,active?Typeface.BOLD:Typeface.NORMAL);
+   navs[i].setBackground(active?bg(0xffe6f4f4,12):null);
+  }
+ }
+ ScrollView tabPage(LinearLayout content){
+  ScrollView sc=new ScrollView(this);sc.setFillViewport(true);
+  content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(16),dp(14),dp(16),dp(16));
+  sc.addView(content);return sc;
+ }
  @Override public void onCreate(Bundle state){
   super.onCreate(state);prefs=getSharedPreferences("receiver_state",MODE_PRIVATE);
-  ScrollView sc=new ScrollView(this);sc.setFillViewport(true);
-  LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(20),dp(18),dp(20));root.setBackgroundColor(Color.rgb(238,242,246));
-  sc.addView(root);setContentView(sc);
-  sc.setOnApplyWindowInsetsListener((view,insets)->{android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars());view.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;});
-  LinearLayout hero=new LinearLayout(this);hero.setOrientation(LinearLayout.VERTICAL);hero.setPadding(dp(20),dp(22),dp(20),dp(22));hero.setBackground(bg(0xff0d3144,18));
-  add(hero,text("ICTC WIFI CONNECT",24,Color.WHITE,true),8);
-  add(hero,text("Nhận Wi-Fi từ máy tính đã ghép nối",15,0xffc4edee,false),12);
-  statusPill=pill("Đang kiểm tra…");addWrap(hero,statusPill,0);add(root,hero,16);
-  LinearLayout c=card(root);
+  LinearLayout shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.setBackgroundColor(Color.rgb(238,242,246));
+  setContentView(shell);
+  shell.setOnApplyWindowInsetsListener((view,insets)->{android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars());view.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;});
+
+  LinearLayout hero=new LinearLayout(this);hero.setOrientation(LinearLayout.VERTICAL);hero.setPadding(dp(18),dp(16),dp(18),dp(14));hero.setBackgroundColor(0xff0d3144);
+  add(hero,text("ICTC WIFI CONNECT 0.4 PRO",20,Color.WHITE,true),4);
+  add(hero,text("Chẩn đoán sóng · Chia sẻ Bluetooth/QR · Bảo mật Wi-Fi",13,0xffc4edee,false),8);
+  statusPill=pill("Đang kiểm tra…");addWrap(hero,statusPill,0);
+  shell.addView(hero,new LinearLayout.LayoutParams(-1,-2));
+
+  FrameLayout body=new FrameLayout(this);
+  shell.addView(body,new LinearLayout.LayoutParams(-1,0,1f));
+
+  // TAB 0: TỔNG QUAN & CHẨN ĐOÁN
+  LinearLayout ov=new LinearLayout(this);
+  LinearLayout r1=new LinearLayout(this);r1.setOrientation(LinearLayout.HORIZONTAL);
+  kpiSpeed=text("—",18,0xff0d3144,true);kpiSignal=text("—",18,0xff0d3144,true);
+  kpiTile(r1,"TỐC ĐỘ LINK",kpiSpeed);kpiTile(r1,"SÓNG WI-FI",kpiSignal);add(ov,r1,4);
+  LinearLayout r2=new LinearLayout(this);r2.setOrientation(LinearLayout.HORIZONTAL);
+  kpiBand=text("—",16,0xff0d3144,true);kpiSec=text("—/3",18,0xff066a6d,true);
+  kpiTile(r2,"BĂNG TẦN & KÊNH",kpiBand);kpiTile(r2,"AN TOÀN CÔNG CỘNG",kpiSec);add(ov,r2,12);
+  LinearLayout spd=card(ov);
+  add(spd,text("Chẩn đoán Wi-Fi chi tiết",18,0xff192d40,true),8);
+  add(spd,text("Phân tích tốc độ đàm phán, băng tần 2.4/5/6 GHz, kênh sóng và chuẩn Wi-Fi cục bộ.",14,0xff64788a,false),10);
+  speedInfo=text("Đang đọc…",15,0xff192d40,false);add(spd,speedInfo,12);
+  Button speedReload=button("Chẩn đoán lại Wi-Fi",0xff087F83);speedReload.setOnClickListener(v->update());add(spd,speedReload,6);
+  Button wifi=button("Mở Cài đặt Wi-Fi",0xff46687a);wifi.setOnClickListener(v->openSettingsSafe(Settings.ACTION_WIFI_SETTINGS));add(spd,wifi,0);
+  LinearLayout help=card(ov);
+  add(help,text("Hướng dẫn nhanh",17,0xff192d40,true),6);
+  add(help,text("• Tab Chia sẻ: đồng bộ Wi-Fi hai chiều với Windows qua Bluetooth mã hóa & mã QR.\n• Tab Bảo mật: kiểm tra mã hóa Wi-Fi, Private DNS và VPN khi dùng Wi-Fi công cộng.",14,0xff42576a,false),0);
+  tabOverview=tabPage(ov);body.addView(tabOverview,new FrameLayout.LayoutParams(-1,-1));
+
+  // TAB 1: CHIA SẺ & QR
+  LinearLayout sh=new LinearLayout(this);
+  LinearLayout c=card(sh);
   add(c,text("Máy tính được phép gửi",18,0xff192d40,true),8);
-  add(c,text("Ghép nối Windows với điện thoại trong Cài đặt Bluetooth. Chỉ máy được chọn có thể gửi Wi-Fi.",14,0xff64788a,false),14);
+  add(c,text("Ghép nối Windows với điện thoại trong Cài đặt Bluetooth. Chỉ máy được chọn có thể gửi Wi-Fi.",14,0xff64788a,false),12);
   picker=new Spinner(this);add(c,picker,12);
-  Button pair=button("Mở Cài đặt Bluetooth",0xff46687a);pair.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)));add(c,pair,6);
+  Button pair=button("Mở Cài đặt Bluetooth",0xff46687a);pair.setOnClickListener(v->openSettingsSafe(Settings.ACTION_BLUETOOTH_SETTINGS));add(c,pair,6);
   Button reload=button("Làm mới danh sách",0xff46687a);reload.setOnClickListener(v->ensurePermission());add(c,reload,0);
-  LinearLayout stateCard=card(root);
-  add(stateCard,text("Chế độ nhận",18,0xff192d40,true),8);
+  LinearLayout stateCard=card(sh);
+  add(stateCard,text("Chế độ nhận từ Windows",18,0xff192d40,true),8);
   status=text("Đang kiểm tra…",15,0xff192d40,false);add(stateCard,status,12);
   start=button("Bật nhận Wi-Fi",0xff087F83);start.setOnClickListener(v->begin());add(stateCard,start,6);
   stop=button("Dừng nhận",0xff46687a);stop.setOnClickListener(v->{stopService(new Intent(this,ReceiverService.class));});add(stateCard,stop,0);
-  LinearLayout rev=card(root);
+  LinearLayout rev=card(sh);
   add(rev,text("Gửi Wi-Fi từ điện thoại về Windows",18,0xff192d40,true),8);
-  add(rev,text("Bật \"Nhận từ điện thoại\" trong ứng dụng Windows trước, rồi điền SSID và mật khẩu ở đây. Chỉ máy đã ghép nối mới nhận được.",14,0xff64788a,false),12);
+  add(rev,text("Bật \"Nhận từ điện thoại\" trong ứng dụng Windows trước, rồi điền SSID và mật khẩu ở đây.",14,0xff64788a,false),12);
   pcPicker=new Spinner(this);add(rev,pcPicker,10);
   inSsid=new EditText(this);inSsid.setHint("Tên mạng (SSID)");inSsid.setTextSize(15);add(rev,inSsid,8);
   inPass=new EditText(this);inPass.setHint("Mật khẩu WPA2 (8–63 ký tự ASCII)");inPass.setTextSize(15);
   inPass.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);add(rev,inPass,12);
   Button send=button("Gửi Wi-Fi về máy tính",0xff087F83);send.setOnClickListener(v->sendReverse());add(rev,send,0);
-  LinearLayout spd=card(root);
-  add(spd,text("Tốc độ & Chẩn đoán Wi-Fi",18,0xff192d40,true),8);
-  add(spd,text("Hiển thị tốc độ kết nối, băng tần (2.4/5 GHz), kênh sóng, chuẩn Wi-Fi và mức sóng hiện tại. Hoàn toàn cục bộ, không gửi dữ liệu ra ngoài.",14,0xff64788a,false),12);
-  speedInfo=text("Đang đọc…",15,0xff192d40,false);add(spd,speedInfo,10);
-  Button speedReload=button("Chẩn đoán lại Wi-Fi",0xff46687a);speedReload.setOnClickListener(v->update());add(spd,speedReload,0);
-  LinearLayout sec=card(root);
-  add(sec,text("Bảo mật Wi-Fi công cộng",18,0xff192d40,true),8);
-  add(sec,text("Kiểm tra chuẩn mã hóa Wi-Fi, DNS riêng tư (Private DNS/DoT) và VPN khi dùng Wi-Fi quán cafe, sân bay, khách sạn.",14,0xff64788a,false),12);
-  securityInfo=text("Đang kiểm tra bảo mật…",15,0xff192d40,false);add(sec,securityInfo,12);
-  Button dnsBtn=button("Mở Cài đặt Mạng & DNS riêng tư",0xff087F83);dnsBtn.setOnClickListener(v->openSettingsSafe(Settings.ACTION_WIRELESS_SETTINGS));add(sec,dnsBtn,6);
-  Button vpnBtn=button("Mở Cài đặt VPN",0xff46687a);vpnBtn.setOnClickListener(v->openSettingsSafe(Settings.ACTION_VPN_SETTINGS));add(sec,vpnBtn,0);
-  LinearLayout help=card(root);
-  add(help,text("Cách hoạt động",18,0xff192d40,true),8);
-  add(help,text("1. Chọn máy tin cậy và bật nhận.\n2. Nhập SSID và mật khẩu trên Windows.\n3. Nếu Android yêu cầu, cho phép ứng dụng đề xuất mạng.\n4. Android sẽ quyết định thời điểm kết nối.",15,0xff42576a,false),10);
-  Button wifi=button("Mở Cài đặt Wi-Fi",0xff46687a); wifi.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)));add(help,wifi,0);
-  LinearLayout sug=card(root);
-  add(sug,text("Mạng ICTC đã đề xuất",18,0xff192d40,true),8);
-  add(sug,text("Danh sách mạng ứng dụng đã đề xuất cho Android. Gỡ khi không còn dùng.",14,0xff64788a,false),12);
-  suggestionList=new ListView(this);suggestionList.setDividerHeight(0);
-  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(150));lp.bottomMargin=dp(12);sug.addView(suggestionList,lp);
-  Button remove=button("Gỡ đề xuất đã chọn",0xff46687a);remove.setOnClickListener(v->removeSelected());add(sug,remove,6);
-  Button clearAll=button("Gỡ tất cả đề xuất",0xff46687a);clearAll.setOnClickListener(v->removeAll());add(sug,clearAll,0);
-  LinearLayout qrCard=card(root);
+  LinearLayout qrCard=card(sh);
   add(qrCard,text("Mã QR chia sẻ Wi-Fi",18,0xff192d40,true),8);
   add(qrCard,text("Hiện mã của cấu hình mới nhận trong phiên nhận này. Xóa mã khi chia sẻ xong.",14,0xff64788a,false),12);
   qrView=new ImageView(this);add(qrCard,qrView,12);
   Button qrClear=button("Xóa mã QR đang hiển thị",0xff46687a);qrClear.setOnClickListener(v->{Protocol.lastQrPayload=null;update();});add(qrCard,qrClear,0);
-  add(root,text("WPA2-Personal · Bluetooth xác thực và mã hóa · Không lưu mật khẩu tại ứng dụng.",12,0xff64788a,false),6);
+  LinearLayout sug=card(sh);
+  add(sug,text("Mạng ICTC đã đề xuất",18,0xff192d40,true),8);
+  add(sug,text("Danh sách mạng ứng dụng đã đề xuất cho Android. Gỡ khi không còn dùng.",14,0xff64788a,false),12);
+  suggestionList=new ListView(this);suggestionList.setDividerHeight(0);
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(140));lp.bottomMargin=dp(12);sug.addView(suggestionList,lp);
+  Button remove=button("Gỡ đề xuất đã chọn",0xff46687a);remove.setOnClickListener(v->removeSelected());add(sug,remove,6);
+  Button clearAll=button("Gỡ tất cả đề xuất",0xff46687a);clearAll.setOnClickListener(v->removeAll());add(sug,clearAll,0);
+  tabShare=tabPage(sh);body.addView(tabShare,new FrameLayout.LayoutParams(-1,-1));
+
+  // TAB 2: BẢO MẬT WI-FI CÔNG CỘNG
+  LinearLayout scPage=new LinearLayout(this);
+  LinearLayout sec=card(scPage);
+  add(sec,text("Lá chắn bảo mật Wi-Fi công cộng",18,0xff192d40,true),8);
+  add(sec,text("Kiểm tra chuẩn mã hóa Wi-Fi, DNS riêng tư (Private DNS/DoT) và VPN khi dùng Wi-Fi quán cafe, sân bay, khách sạn.",14,0xff64788a,false),12);
+  securityInfo=text("Đang kiểm tra bảo mật…",15,0xff192d40,false);add(sec,securityInfo,12);
+  Button recheckSec=button("Kiểm tra lại bảo mật",0xff087F83);recheckSec.setOnClickListener(v->update());add(sec,recheckSec,6);
+  Button dnsBtn=button("Mở Cài đặt Mạng & DNS riêng tư",0xff46687a);dnsBtn.setOnClickListener(v->openSettingsSafe(Settings.ACTION_WIRELESS_SETTINGS));add(sec,dnsBtn,6);
+  Button vpnBtn=button("Mở Cài đặt VPN",0xff46687a);vpnBtn.setOnClickListener(v->openSettingsSafe(Settings.ACTION_VPN_SETTINGS));add(sec,vpnBtn,0);
+  add(scPage,text("Không dùng quyền INTERNET · Không gửi dữ liệu ra máy chủ · 0.4.0 Pro",12,0xff64788a,false),6);
+  tabSecurity=tabPage(scPage);body.addView(tabSecurity,new FrameLayout.LayoutParams(-1,-1));
+
+  // BOTTOM NAVIGATION BAR
+  LinearLayout nav=new LinearLayout(this);nav.setOrientation(LinearLayout.HORIZONTAL);nav.setBackgroundColor(Color.WHITE);
+  nav.setPadding(dp(8),dp(6),dp(8),dp(6));nav.setElevation(dp(8));
+  navOverview=navButton("Tổng quan",0);navShare=navButton("Chia sẻ",1);navSecurity=navButton("Bảo mật",2);
+  nav.addView(navOverview,new LinearLayout.LayoutParams(0,-2,1f));
+  nav.addView(navShare,new LinearLayout.LayoutParams(0,-2,1f));
+  nav.addView(navSecurity,new LinearLayout.LayoutParams(0,-2,1f));
+  shell.addView(nav,new LinearLayout.LayoutParams(-1,-2));
+
+  selectTab(0);
   ensurePermission();
  }
  @Override protected void onResume(){super.onResume();if(prefs!=null)prefs.registerOnSharedPreferenceChangeListener(listener);if(hasBluetooth())reload();update();}
@@ -164,12 +228,20 @@ public final class MainActivity extends Activity {
     WifiInfo info=wifi.getConnectionInfo();
     int speedMbps=info.getLinkSpeed();
     int rssi=info.getRssi();
-    if(rssi==0||rssi<-100){speedInfo.setText("Điện thoại chưa kết nối Wi-Fi. Mở Cài đặt Wi-Fi và kết nối trước khi chẩn đoán.");return;}
+    if(rssi==0||rssi<-100){
+     if(kpiSpeed!=null)kpiSpeed.setText("Chưa nối");
+     if(kpiSignal!=null)kpiSignal.setText("—");
+     if(kpiBand!=null)kpiBand.setText("—");
+     speedInfo.setText("Điện thoại chưa kết nối Wi-Fi. Mở Cài đặt Wi-Fi và kết nối trước khi chẩn đoán.");return;
+    }
     String quality=rssi>=-55?"Tốt":(rssi>=-67?"Khá":(rssi>=-80?"Trung bình":"Yếu"));
     int freq=info.getFrequency();
     String band=bandFromFreq(freq);
     int ch=channelFromFreq(freq);
     String std=wifiStandardLabel(info.getWifiStandard());
+    if(kpiSpeed!=null)kpiSpeed.setText(speedMbps+" Mbps");
+    if(kpiSignal!=null)kpiSignal.setText(rssi+" dBm ("+quality+")");
+    if(kpiBand!=null)kpiBand.setText(band+(ch>0?" · Ch "+ch:"")+" · "+std);
     StringBuilder sb=new StringBuilder();
     sb.append("Tốc độ: ").append(speedMbps).append(" Mbps · Sóng: ").append(rssi).append(" dBm (").append(quality).append(")\n");
     sb.append("Băng tần: ").append(band).append(ch>0?" (Kênh "+ch+")":"").append(" · Chuẩn: ").append(std);
@@ -223,6 +295,7 @@ public final class MainActivity extends Activity {
    if(vpnActive)passed++;
    sb.append(vpnActive?"[Đạt] ":"[Nên bật] ").append("VPN mã hóa lưu lượng: ")
      .append(vpnActive?"Đang BẬT.":"Đang TẮT — khuyến nghị bật VPN khi dùng Wi-Fi công cộng.");
+   if(kpiSec!=null)kpiSec.setText(passed+"/3 "+(passed==3?"An toàn":"Cần bật"));
    securityInfo.setText("Điểm an toàn Wi-Fi công cộng: "+passed+"/3\n"+sb);
   }catch(RuntimeException e){
    securityInfo.setText("Không đọc được trạng thái bảo mật mạng.");

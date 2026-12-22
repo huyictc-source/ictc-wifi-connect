@@ -10,12 +10,15 @@ internal sealed record BssidChannelInfo(
     string RadioType,
     string Band);
 
+internal sealed record ChannelScore(int Channel, double InterferenceScore, int SameChannelCount);
+
 internal sealed record ChannelRecommendation(
     string Band,
     int CurrentChannel,
     int SameChannelCount,
     int RecommendedChannel,
-    string Advice);
+    string Advice,
+    List<ChannelScore>? Scores = null);
 
 internal sealed record LatencyStats(
     int Sent,
@@ -25,7 +28,21 @@ internal sealed record LatencyStats(
     int AvgMs,
     long MaxMs,
     double JitterMs,
-    string QualityLabel);
+    string QualityLabel,
+    List<long>? Samples = null);
+
+internal sealed record DnsRaceResult(
+    string Provider,
+    string PrimaryIp,
+    string SecondaryIp,
+    string DohTemplate,
+    double P50Ms,
+    double P95Ms,
+    bool Reachable);
+
+internal sealed record ArpEntry(string IpAddress, string MacAddress);
+
+internal sealed record ThreatAlert(bool HasThreat, string Severity, string Title, string Detail);
 
 internal sealed record SecurityCheckItem(string Name, bool Passed, string Detail);
 
@@ -134,59 +151,75 @@ internal static class WifiAdvisorLogic
         return result;
     }
 
+    internal static double SignalPercentToLinearPower(int signalPercent)
+    {
+        double rssi = (Math.Clamp(signalPercent, 0, 100) / 2.0) - 100.0;
+        return Math.Pow(10.0, (rssi + 100.0) / 20.0);
+    }
+
+    internal static double SpectralOverlapWeight24(int channelDiff) => Math.Abs(channelDiff) switch
+    {
+        0 => 1.00,
+        1 => 0.78,
+        2 => 0.52,
+        3 => 0.28,
+        4 => 0.08,
+        _ => 0.0
+    };
+
     internal static ChannelRecommendation RecommendChannel(
         IEnumerable<BssidChannelInfo> networks,
         string currentBand,
-        int currentChannel)
+        int currentChannel,
+        string? excludeSelfSsid = null)
     {
-        var list = networks.Where(n => n.Band == currentBand).ToList();
-        int sameCount = currentChannel > 0 ? list.Count(n => n.Channel == currentChannel) : 0;
+        var allOnBand = networks.Where(n => n.Band == currentBand).ToList();
+        var interferers = string.IsNullOrEmpty(excludeSelfSsid)
+            ? allOnBand
+            : allOnBand.Where(n => !string.Equals(n.Ssid, excludeSelfSsid, StringComparison.Ordinal)).ToList();
+        int sameCount = currentChannel > 0 ? allOnBand.Count(n => n.Channel == currentChannel) : 0;
 
         if (currentBand == "2.4 GHz")
         {
-            int bestCh = Channels24[0];
-            int bestScore = int.MaxValue;
+            var scores = new List<ChannelScore>();
             foreach (int candidate in Channels24)
             {
-                int score = 0;
-                foreach (var net in list)
+                double score = 0;
+                foreach (var net in interferers)
                 {
-                    int diff = Math.Abs(net.Channel - candidate);
-                    if (diff == 0) score += 3;
-                    else if (diff <= 2) score += 2;
-                    else if (diff <= 4) score += 1;
+                    double w = SpectralOverlapWeight24(net.Channel - candidate);
+                    if (w > 0) score += SignalPercentToLinearPower(net.SignalPercent) * w;
                 }
-                if (score < bestScore)
-                {
-                    bestScore = score;
-                    bestCh = candidate;
-                }
+                int same = interferers.Count(n => n.Channel == candidate);
+                scores.Add(new ChannelScore(candidate, Math.Round(score, 1), same));
             }
-
-            string advice = currentChannel == bestCh && sameCount <= 2
-                ? $"Kênh {currentChannel} (2.4 GHz) đang tương đối thoáng ({sameCount} trạm phát)."
-                : $"Kênh {currentChannel} (2.4 GHz) có {sameCount} trạm phát cùng kênh. Gợi ý đổi sang kênh {bestCh} với băng thông 20 MHz trên modem.";
-            return new ChannelRecommendation(currentBand, currentChannel, sameCount, bestCh, advice);
+            var best = scores.OrderBy(s => s.InterferenceScore).ThenBy(s => s.SameChannelCount).First();
+            string advice = currentChannel == best.Channel && sameCount <= 2
+                ? $"Kênh {currentChannel} (2.4 GHz) đang tối ưu nhất theo trọng số RF (nhiễu {best.InterferenceScore:0.#}, {sameCount} trạm phát)."
+                : $"Kênh {currentChannel} (2.4 GHz) đang nhiễu ({sameCount} trạm). Thuật toán RF gợi ý đổi sang kênh {best.Channel} (điểm nhiễu thấp nhất: {best.InterferenceScore:0.#}, băng thông 20 MHz).";
+            return new ChannelRecommendation(currentBand, currentChannel, sameCount, best.Channel, advice, scores);
         }
 
         if (currentBand == "5 GHz")
         {
-            int bestCh = Channels5[0];
-            int bestCount = int.MaxValue;
+            var scores = new List<ChannelScore>();
             foreach (int candidate in Channels5)
             {
-                int count = list.Count(n => n.Channel == candidate);
-                if (count < bestCount)
+                double score = 0;
+                foreach (var net in interferers)
                 {
-                    bestCount = count;
-                    bestCh = candidate;
+                    int diff = Math.Abs(net.Channel - candidate);
+                    double w = diff == 0 ? 1.0 : (diff <= 4 ? 0.35 : 0.0);
+                    if (w > 0) score += SignalPercentToLinearPower(net.SignalPercent) * w;
                 }
+                int same = interferers.Count(n => n.Channel == candidate);
+                scores.Add(new ChannelScore(candidate, Math.Round(score, 1), same));
             }
-
-            string advice = currentChannel == bestCh && sameCount <= 1
-                ? $"Kênh {currentChannel} (5 GHz) đang thoáng ({sameCount} trạm phát), phù hợp băng thông 80 MHz."
-                : $"Kênh {currentChannel} (5 GHz) đang có {sameCount} trạm phát. Gợi ý đổi sang kênh {bestCh} (80 MHz) để tối đa tốc độ.";
-            return new ChannelRecommendation(currentBand, currentChannel, sameCount, bestCh, advice);
+            var best = scores.OrderBy(s => s.InterferenceScore).ThenBy(s => s.SameChannelCount).First();
+            string advice = currentChannel == best.Channel && sameCount <= 1
+                ? $"Kênh {currentChannel} (5 GHz) đang rất thoáng theo trọng số RF (điểm nhiễu {best.InterferenceScore:0.#}), phù hợp 80 MHz."
+                : $"Kênh {currentChannel} (5 GHz) có {sameCount} trạm. Thuật toán RF gợi ý chuyển sang kênh {best.Channel} (nhiễu {best.InterferenceScore:0.#}, băng thông 80 MHz) để tối đa tốc độ.";
+            return new ChannelRecommendation(currentBand, currentChannel, sameCount, best.Channel, advice, scores);
         }
 
         return new ChannelRecommendation(currentBand, currentChannel, sameCount, currentChannel,
@@ -199,19 +232,19 @@ internal static class WifiAdvisorLogic
         int received = samples.Count;
         double lossRate = Math.Clamp((double)(sent - received) / sent, 0.0, 1.0);
         if (received == 0)
-            return new LatencyStats(sent, 0, 1.0, 0, 0, 0, 0, "Không phản hồi");
+            return new LatencyStats(sent, 0, 1.0, 0, 0, 0, 0, "Không phản hồi", new List<long>());
 
         long min = samples.Min();
         long max = samples.Max();
         int avg = (int)Math.Round(samples.Average());
-        double jitter = 0;
-        if (received > 1)
+        // RFC 3550 smoothed interarrival jitter: J_i = J_{i-1} + (|D| - J_{i-1}) / 16
+        double rfcJitter = 0;
+        for (int i = 1; i < received; i++)
         {
-            long sumDiff = 0;
-            for (int i = 1; i < received; i++)
-                sumDiff += Math.Abs(samples[i] - samples[i - 1]);
-            jitter = Math.Round((double)sumDiff / (received - 1), 1);
+            double diff = Math.Abs(samples[i] - samples[i - 1]);
+            rfcJitter = i == 1 ? diff : rfcJitter + (diff - rfcJitter) / 16.0;
         }
+        double jitter = Math.Round(rfcJitter, 1);
 
         string label = (lossRate >= 0.10 || avg >= 50 || jitter >= 20)
             ? "Kém (Chập chờn)"
@@ -219,7 +252,98 @@ internal static class WifiAdvisorLogic
                 ? "Trung bình (Có nhiễu)"
                 : "Tốt (Ổn định)";
 
-        return new LatencyStats(sent, received, lossRate, min, avg, max, jitter, label);
+        return new LatencyStats(sent, received, lossRate, min, avg, max, jitter, label, samples.ToList());
+    }
+
+    internal static string AnalyzeDualHop(LatencyStats? gateway, LatencyStats? internet)
+    {
+        if (gateway is null) return "Chưa đo được Gateway nội bộ.";
+        if (internet is null) return "Chỉ đo nội bộ (Gateway).";
+        bool gwBad = gateway.LossRate >= 0.05 || gateway.AvgMs >= 20 || gateway.JitterMs >= 10;
+        bool netBad = internet.LossRate >= 0.05 || internet.AvgMs >= 80 || internet.JitterMs >= 25;
+        if (!gwBad && !netBad)
+            return $"Cả Wi-Fi nội bộ ({gateway.AvgMs} ms) và đường truyền Internet ({internet.AvgMs} ms) đều ổn định.";
+        if (!gwBad && netBad)
+            return $"Wi-Fi trong nhà TỐT ({gateway.AvgMs} ms), nhưng Internet ra ngoài chậm/mất gói ({internet.AvgMs} ms, mất {internet.LossRate:P0}) → Khả năng cao lỗi từ đường quang / nhà mạng (ISP).";
+        if (gwBad && netBad)
+            return $"Cả Wi-Fi nội bộ ({gateway.AvgMs} ms, Jitter {gateway.JitterMs} ms) và Internet đều kém → Nguyên nhân gốc nằm ở sóng Wi-Fi / nhiễu kênh / cục Mesh trong nhà.";
+        return $"Wi-Fi nội bộ hơi dao động ({gateway.AvgMs} ms, Jitter {gateway.JitterMs} ms) — nên tối ưu kênh sóng hoặc vị trí Mesh.";
+    }
+
+    internal static List<DnsRaceResult> RankDnsResults(IEnumerable<DnsRaceResult> results) =>
+        results.OrderByDescending(r => r.Reachable).ThenBy(r => r.P50Ms).ThenBy(r => r.P95Ms).ToList();
+
+    internal static double Percentile(IReadOnlyList<double> values, double p)
+    {
+        if (values.Count == 0) return 9999;
+        var sorted = values.OrderBy(v => v).ToArray();
+        int idx = (int)Math.Clamp(Math.Ceiling(p * sorted.Length) - 1, 0, sorted.Length - 1);
+        return Math.Round(sorted[idx], 1);
+    }
+
+    internal static List<ArpEntry> ParseArpTable(string arpOutput)
+    {
+        var list = new List<ArpEntry>();
+        if (string.IsNullOrWhiteSpace(arpOutput)) return list;
+        var rx = new Regex(@"^\s*(\d{1,3}(?:\.\d{1,3}){3})\s+([0-9a-fA-F]{2}(?:-[0-9a-fA-F]{2}){5})\s+", RegexOptions.Compiled);
+        foreach (string line in arpOutput.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var m = rx.Match(line);
+            if (!m.Success) continue;
+            string ip = m.Groups[1].Value;
+            string mac = m.Groups[2].Value.ToLowerInvariant().Replace('-', ':');
+            if (mac == "ff:ff:ff:ff:ff:ff" || mac.StartsWith("01:00:5e:")) continue; // ignore broadcast/multicast
+            list.Add(new ArpEntry(ip, mac));
+        }
+        return list;
+    }
+
+    internal static ThreatAlert DetectArpSpoofing(IReadOnlyList<ArpEntry> entries, string? gatewayIp, string? previousGatewayMac = null)
+    {
+        if (entries.Count == 0)
+            return new ThreatAlert(false, "An toàn", "ARP Table", "Chưa có dữ liệu bảng ARP để phân tích.");
+
+        if (!string.IsNullOrEmpty(gatewayIp))
+        {
+            var gw = entries.FirstOrDefault(e => e.IpAddress == gatewayIp);
+            if (gw is not null && !string.IsNullOrEmpty(previousGatewayMac) && !string.Equals(gw.MacAddress, previousGatewayMac, StringComparison.OrdinalIgnoreCase))
+                return new ThreatAlert(true, "Nguy hiểm", "Phát hiện đổi MAC Gateway!",
+                    $"Địa chỉ MAC của modem {gatewayIp} vừa đổi đột ngột ({previousGatewayMac} → {gw.MacAddress}). Nghi ngờ tấn công ARP Spoofing / nghe lén MITM!");
+        }
+
+        var duplicateGroups = entries
+            .GroupBy(e => e.MacAddress)
+            .Where(g => g.Select(x => x.IpAddress).Distinct().Count() > 1)
+            .ToList();
+
+        foreach (var g in duplicateGroups)
+        {
+            var ips = g.Select(x => x.IpAddress).Distinct().ToList();
+            if (!string.IsNullOrEmpty(gatewayIp) && ips.Contains(gatewayIp))
+                return new ThreatAlert(true, "Nguy hiểm", "Cảnh báo ARP Spoofing (Trùng MAC Gateway)!",
+                    $"MAC {g.Key} đang mạo danh cùng lúc nhiều IP ({string.Join(", ", ips)}) bao gồm cả Gateway {gatewayIp}!");
+        }
+
+        return new ThreatAlert(false, "An toàn", "ARP Spoofing / MITM", $"Không phát hiện giả mạo MAC trong {entries.Count} mục bảng ARP.");
+    }
+
+    internal static ThreatAlert DetectEvilTwin(string? connectedSsid, string? connectedSecurity, IReadOnlyList<(string Ssid, string Security, int Signal)> nearbyNetworks)
+    {
+        if (string.IsNullOrWhiteSpace(connectedSsid))
+            return new ThreatAlert(false, "An toàn", "Evil Twin AP", "Chưa kết nối Wi-Fi.");
+
+        bool connSecure = !string.IsNullOrEmpty(connectedSecurity)
+            && !connectedSecurity.Equals("Mở", StringComparison.OrdinalIgnoreCase)
+            && !connectedSecurity.Contains("Open", StringComparison.OrdinalIgnoreCase);
+
+        if (connSecure && nearbyNetworks.Any(n => string.Equals(n.Ssid, connectedSsid, StringComparison.Ordinal)
+            && (n.Security.Equals("Mở", StringComparison.OrdinalIgnoreCase) || n.Security.Contains("Open", StringComparison.OrdinalIgnoreCase))))
+        {
+            return new ThreatAlert(true, "Nguy hiểm", "Nghi ngờ Wi-Fi giả mạo (Evil Twin)!",
+                $"Phát hiện trạm phát cùng tên \"{connectedSsid}\" nhưng không có mật khẩu (Mở/Open) đang phát song song!");
+        }
+
+        return new ThreatAlert(false, "An toàn", "Evil Twin AP", $"Không phát hiện trạm phát giả mạo hạ cấp bảo mật cho \"{connectedSsid}\".");
     }
 
     internal static SecurityAuditReport EvaluateSecurity(
@@ -389,5 +513,68 @@ internal static class WifiAdvisorLogic
             return available.OrderByDescending(c => c.SignalPercent).First();
 
         return available.FirstOrDefault(c => c.SignalPercent >= 20) ?? available[0];
+    }
+}
+
+internal sealed class AutoHealStateMachine
+{
+    private double? _ewmaSignal;
+    private int _degradedStreak;
+    private int _failureBackoffStep;
+    private static readonly int[] BackoffSeconds = { 30, 60, 120, 300 };
+
+    internal double CurrentEwmaSignal => _ewmaSignal ?? 0;
+    internal int CurrentBackoffSeconds => BackoffSeconds[Math.Clamp(_failureBackoffStep, 0, BackoffSeconds.Length - 1)];
+
+    internal void Reset()
+    {
+        _ewmaSignal = null;
+        _degradedStreak = 0;
+        _failureBackoffStep = 0;
+    }
+
+    internal (bool ShouldSwitch, string Reason) EvaluateSample(
+        bool connected,
+        bool gatewayHung,
+        int currentSignal,
+        ReconnectCandidate? bestCandidate,
+        string? currentSsid)
+    {
+        if (!connected)
+        {
+            _degradedStreak = 0;
+            return (true, "mất kết nối Wi-Fi");
+        }
+        if (gatewayHung)
+        {
+            _degradedStreak = 0;
+            return (true, "treo kết nối (mất 100% gói tới modem)");
+        }
+
+        _ewmaSignal = _ewmaSignal is null ? currentSignal : (0.3 * currentSignal + 0.7 * _ewmaSignal.Value);
+
+        // Hysteresis check: only roam/switch if EWMA < 45%, candidate is different & >= +15% stronger, for 3 consecutive cycles
+        if (bestCandidate is not null
+            && !string.Equals(bestCandidate.ProfileName, currentSsid, StringComparison.Ordinal)
+            && _ewmaSignal.Value < 45.0
+            && bestCandidate.SignalPercent >= _ewmaSignal.Value + 15.0)
+        {
+            _degradedStreak++;
+            if (_degradedStreak >= 3)
+            {
+                _degradedStreak = 0;
+                return (true, $"sóng yếu kéo dài (EWMA {_ewmaSignal.Value:0}%) → chuyển sang \"{bestCandidate.ProfileName}\" ({bestCandidate.SignalPercent}%)");
+            }
+            return (false, $"Sóng yếu (EWMA {_ewmaSignal.Value:0}%), chờ xác nhận chuyển mạng ({_degradedStreak}/3)…");
+        }
+
+        _degradedStreak = 0;
+        return (false, $"Ổn định (EWMA sóng {_ewmaSignal.Value:0}%).");
+    }
+
+    internal void RecordOutcome(bool succeeded)
+    {
+        if (succeeded) _failureBackoffStep = 0;
+        else _failureBackoffStep = Math.Min(_failureBackoffStep + 1, BackoffSeconds.Length - 1);
     }
 }

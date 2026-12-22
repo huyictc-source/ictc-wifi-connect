@@ -67,4 +67,37 @@ var byPriority=WifiAdvisorLogic.PickBestReconnectProfile(profiles,visible,prefer
 Check(byPriority is not null&&byPriority.ProfileName=="Home_5G");
 var byStrongest=WifiAdvisorLogic.PickBestReconnectProfile(profiles,visible,preferStrongest:true);
 Check(byStrongest is not null&&byStrongest.ProfileName=="Home_24G"&&byStrongest.SignalPercent==88);
-Console.WriteLine($"PASS: {tests} .NET protocol & Wi-Fi advisor checks.");
+// 0.4.0 Pro advanced algorithm tests
+Check(rec24.Scores is not null&&rec24.Scores.Count==3);
+var dualIsp=WifiAdvisorLogic.AnalyzeDualHop(latGood,latBad);
+Check(dualIsp.Contains("ISP")||dualIsp.Contains("nhà mạng"));
+var sm=new AutoHealStateMachine();
+var cand=new ReconnectCandidate("Home_5G",85);
+Check(!sm.EvaluateSample(true,false,35,cand,"Home_24G").ShouldSwitch);
+Check(!sm.EvaluateSample(true,false,35,cand,"Home_24G").ShouldSwitch);
+Check(sm.EvaluateSample(true,false,35,cand,"Home_24G").ShouldSwitch);
+sm.RecordOutcome(false);Check(sm.CurrentBackoffSeconds==60);
+sm.RecordOutcome(true);Check(sm.CurrentBackoffSeconds==30);
+var dnsRanked=WifiAdvisorLogic.RankDnsResults(new[]{
+    new DnsRaceResult("A","1.1.1.1","1.0.0.1","",28,45,true),
+    new DnsRaceResult("B","8.8.8.8","8.8.4.4","",12,18,true),
+    new DnsRaceResult("C","9.9.9.9","149.112.112.112","",9999,9999,false)
+});
+Check(dnsRanked[0].Provider=="B"&&dnsRanked[2].Provider=="C");
+string sampleArp="""
+  192.168.1.1           aa-bb-cc-dd-ee-01     dynamic
+  192.168.1.50          aa-bb-cc-dd-ee-01     dynamic
+""";
+var arpEntries=WifiAdvisorLogic.ParseArpTable(sampleArp);
+Check(arpEntries.Count==2&&WifiAdvisorLogic.DetectArpSpoofing(arpEntries,"192.168.1.1").HasThreat);
+Check(WifiAdvisorLogic.DetectEvilTwin("VNPT_Home","WPA2-Personal",new[]{("VNPT_Home","Mở",90)}).HasThreat);
+Check(!WifiAdvisorLogic.DetectEvilTwin("VNPT_Home","WPA2-Personal",new[]{("VNPT_Home","WPA2-Personal",90)}).HasThreat);
+// AES-256-GCM Encrypted Vault tests
+var vaultItems=new List<VaultEntry>{new("VNPT_Home","SecretPass#123","Nhà",DateTime.UtcNow)};
+byte[] enc=WifiVault.Encrypt(vaultItems,"MasterPass#2026");
+var dec=WifiVault.Decrypt(enc,"MasterPass#2026");
+Check(dec.Count==1&&dec[0].Ssid=="VNPT_Home"&&dec[0].Password=="SecretPass#123");
+try{WifiVault.Decrypt(enc,"WrongPass123");throw new Exception("Should fail");}catch(UnauthorizedAccessException){tests++;}
+enc[^1]^=0xFF;
+try{WifiVault.Decrypt(enc,"MasterPass#2026");throw new Exception("Should detect tamper");}catch(UnauthorizedAccessException){tests++;}
+Console.WriteLine($"PASS: {tests} .NET protocol, RF/security algorithms & AES-256-GCM vault checks.");

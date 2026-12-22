@@ -3,6 +3,7 @@ obj/
 .gradle/
 build/
 artifacts/
+releases/
 local.properties
 *.jks
 *.keystore
