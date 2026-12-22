@@ -664,14 +664,29 @@
         </Border>
         <Border Grid.Column="2" Style="{StaticResource GlassCard}">
          <StackPanel>
-          <TextBlock Text="Đo sóng từng phòng (Mesh Heatmap)" Style="{StaticResource CardTitle}" Margin="0,0,0,4"/>
-          <TextBlock Text="Ghi lại sóng &amp; ping tại từng phòng để tìm vùng lõm sóng và đặt cục Mesh VNPT." Style="{StaticResource SubtleText}" Margin="0,0,0,8"/>
-          <Grid Margin="0,0,0,8">
+          <DockPanel Margin="0,0,0,4">
+           <WrapPanel DockPanel.Dock="Right">
+            <Button Content="Tải mặt bằng" Click="HeatmapLoadFloorplan_Click" Padding="9,4" Margin="0,0,6,0"/>
+            <Button Content="Xuất PNG" Click="HeatmapExportPng_Click" Style="{StaticResource PrimaryButton}" Padding="9,4" Margin="0"/>
+           </WrapPanel>
+           <TextBlock Text="Bản đồ nhiệt sóng 2D (Heatmap)" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
+          </DockPanel>
+          <TextBlock Text="Nhập tên phòng rồi NHẤP CHUỘT lên sơ đồ để đo sóng &amp; vẽ vùng phủ IDW (Xanh mạnh · Vàng TB · Đỏ yếu)." Style="{StaticResource SubtleText}" Margin="0,0,0,6"/>
+          <Grid Margin="0,0,0,6">
            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-           <TextBox x:Name="RoomNameInput" Text="Phòng khách" Margin="0,0,8,0"/>
-           <Button Grid.Column="1" x:Name="RecordRoomButton" Content="Ghi điểm đo" Click="RecordRoom_Click" Style="{StaticResource PrimaryButton}" Margin="0"/>
+           <TextBox x:Name="RoomNameInput" Text="Phòng khách" Margin="0,0,6,0"/>
+           <Button Grid.Column="1" x:Name="RecordRoomButton" Content="Ghi điểm nhanh" Click="RecordRoom_Click" Margin="0"/>
           </Grid>
-          <ListView x:Name="RoomList" Height="218" Margin="0,0,0,10">
+          <!-- Interactive 2D Floorplan + IDW Heatmap Canvas -->
+          <Border x:Name="HeatmapContainer" Height="165" Background="#071832" BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="10" Margin="0,0,0,8" ClipToBounds="True" Cursor="Cross" MouseLeftButtonUp="HeatmapCanvas_Click">
+           <Grid>
+            <Image x:Name="FloorplanImage" Stretch="Uniform" Opacity="0.72"/>
+            <Image x:Name="HeatmapOverlayImage" Stretch="Fill" IsHitTestVisible="False"/>
+            <Canvas x:Name="HeatmapPinsCanvas" IsHitTestVisible="False"/>
+            <TextBlock x:Name="HeatmapHintText" Text="Nhấp chuột vào đây để chấm điểm đo sóng 2D (hoặc bấm Tải mặt bằng)" Foreground="#7FA3CC" FontSize="11.5" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+           </Grid>
+          </Border>
+          <ListView x:Name="RoomList" Height="95" Margin="0,0,0,8">
            <ListView.View>
             <GridView>
              <GridViewColumn Header="Phòng" Width="96" DisplayMemberBinding="{Binding RoomName}"/>
@@ -683,7 +698,7 @@
            </ListView.View>
           </ListView>
           <WrapPanel>
-           <Button Content="Xóa danh sách đo" Click="ClearRooms_Click"/>
+           <Button Content="Xóa bản đồ đo" Click="ClearRooms_Click"/>
            <Button Content="Xuất báo cáo (.md)" Click="ExportReport_Click" Style="{StaticResource PrimaryButton}"/>
           </WrapPanel>
          </StackPanel>
@@ -951,6 +966,28 @@
        </Border>
        <Border Style="{StaticResource GlassCard}">
         <StackPanel>
+         <TextBlock Text="Ngữ cảnh mạng thông minh (Zero-Touch Home ↔ Public)" Style="{StaticResource CardTitle}" Margin="0,0,0,4"/>
+         <TextBlock Text="Lưu dấu vân tay mạng Nhà/Cơ quan (SSID + MAC Modem). Khi kết nối mạng lạ hoặc trùng tên nhưng khác MAC Modem, ứng dụng tự động cảnh báo bảo mật ngay." Style="{StaticResource SubtleText}" Margin="0,0,0,8"/>
+         <TextBlock x:Name="ContextStatusText" Text="Bấm Kiểm tra ngữ cảnh hoặc Lưu mạng này là Mạng nhà tin cậy." FontWeight="SemiBold" Foreground="#38BDF8" Margin="0,0,0,8"/>
+         <WrapPanel>
+          <Button Content="Lưu mạng này là Nhà tin cậy" Click="TrustCurrentNetwork_Click" Style="{StaticResource PrimaryButton}"/>
+          <Button Content="Kiểm tra ngữ cảnh ngay" Click="CheckContext_Click"/>
+         </WrapPanel>
+        </StackPanel>
+       </Border>
+       <Border Style="{StaticResource GlassCard}">
+        <StackPanel>
+         <TextBlock Text="Bản quyền thương mại (ECDSA P-256 Offline License)" Style="{StaticResource CardTitle}" Margin="0,0,0,4"/>
+         <TextBlock x:Name="LicenseStatusText" Text="Trạng thái: Bản dùng thử PRO (đang mở khóa đầy đủ tính năng)." Foreground="#34D399" FontWeight="SemiBold" Margin="0,0,0,8"/>
+         <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBox x:Name="LicenseKeyInput" Margin="0,0,8,0"/>
+          <Button Grid.Column="1" Content="Kích hoạt License Key" Click="ActivateLicense_Click" Style="{StaticResource PrimaryButton}" Margin="0"/>
+         </Grid>
+        </StackPanel>
+       </Border>
+       <Border Style="{StaticResource GlassCard}">
+        <StackPanel>
          <TextBlock Text="Thông tin Card mạng Wi-Fi" Style="{StaticResource CardTitle}" Margin="0,0,0,6"/>
          <TextBlock x:Name="LinkInfo" Text="Đang đọc adapter…" Style="{StaticResource SubtleText}" Margin="0,0,0,8"/>
          <WrapPanel>
@@ -975,7 +1012,7 @@
       <StackPanel>
        <Border Style="{StaticResource GlassCard}">
         <StackPanel>
-         <TextBlock Text="ICTC WiFi Connect 0.7.0 PRO" FontSize="20" FontWeight="Bold" Margin="0,0,0,6"/>
+         <TextBlock Text="ICTC WiFi Connect 0.8.0 PRO" FontSize="20" FontWeight="Bold" Margin="0,0,0,6"/>
          <TextBlock Text="Bộ công cụ quản lý, chẩn đoán phổ RF, tăng tốc tối đa, bảo mật Wi-Fi công cộng và đồng bộ đa thiết bị cục bộ." Foreground="#B6CDE6" Margin="0,0,0,12"/>
          <TextBlock Text="• 100% cục bộ — không máy chủ trung gian, không gửi mật khẩu lên Internet.&#x0a;• Thuật toán RF CCI+ACI, RFC 3550 Jitter, Dual-Hop, EWMA Hysteresis Auto-Heal, Multi-Probe DNS Racing, MTU Binary Search, ARP Spoofing &amp; Evil Twin Detector, LAN OUI Radar, và Kho mã hóa AES-256-GCM (.ictcvault)." Style="{StaticResource SubtleText}"/>
         </StackPanel>

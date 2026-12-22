@@ -120,4 +120,24 @@ Check(lanTagged[0].Role.Contains("THIẾT BỊ LẠ")&&lanTagged.Any(d=>d.Role==
 Check(WifiDefenseLogic.EvaluatePasswordStrength("12345678").Score<=2);
 Check(WifiDefenseLogic.EvaluatePasswordStrength("0912345678").Score<=2);
 Check(WifiDefenseLogic.EvaluatePasswordStrength("K9#mP2!vX8@qL5zR").Score==5);
-Console.WriteLine($"PASS: {tests} .NET protocol, RF, Active Defense, vault, OUI & report checks.");
+// 0.8.0 Pro Commercial tests: IDW 2D Heatmap, Smart Network Context, ECDSA P-256 License
+var pins=new List<HeatmapPin>{new("A",0.0,0.0,90,2,"5 GHz",36),new("B",1.0,0.0,30,25,"2.4 GHz",6)};
+Check(Math.Abs(WifiCommercialLogic.InterpolateSignalIdw(pins,0.0,0.0)-90)<0.1);
+Check(Math.Abs(WifiCommercialLogic.InterpolateSignalIdw(pins,0.5,0.0)-60)<0.1);
+var trustedNets=new List<TrustedNetworkFingerprint>{new("VNPT_Home","a0:65:18:00:00:01","Nhà")};
+Check(WifiCommercialLogic.ClassifyNetworkContext("VNPT_Home","a0:65:18:00:00:01",trustedNets).ZoneType=="Trusted");
+Check(WifiCommercialLogic.ClassifyNetworkContext("VNPT_Home","de:ad:be:ef:00:00",trustedNets).ZoneType=="Suspect");
+Check(WifiCommercialLogic.ClassifyNetworkContext("Cafe_Free","11:22:33:44:55:66",trustedNets).ZoneType=="Public");
+using (var ecdsa=System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256))
+{
+    byte[] priv=ecdsa.ExportPkcs8PrivateKey();
+    byte[] pub=ecdsa.ExportSubjectPublicKeyInfo();
+    string key=WifiCommercialLogic.SignLicenseKey("PRO","Nguyen Minh Huy",new DateTime(2028,12,31),priv);
+    var okLic=WifiCommercialLogic.VerifyLicenseKey(key,pub,new DateTime(2026,12,22));
+    Check(okLic.IsValid&&okLic.Tier=="PRO"&&okLic.Owner=="Nguyen Minh Huy");
+    var expLic=WifiCommercialLogic.VerifyLicenseKey(key,pub,new DateTime(2029,1,1));
+    Check(!expLic.IsValid&&expLic.Tier=="EXPIRED");
+    var badLic=WifiCommercialLogic.VerifyLicenseKey(key+"X",pub,new DateTime(2026,12,22));
+    Check(!badLic.IsValid);
+}
+Console.WriteLine($"PASS: {tests} .NET protocol, RF, Active Defense, 2D Heatmap, Context & ECDSA License checks.");

@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     readonly WifiAutoHealer autoHealer = new();
     readonly WifiDefenseGuard defenseGuard = new();
     readonly ObservableCollection<RoomMeasurement> roomMeasurements = new();
+    readonly List<HeatmapPin> heatmapPins = new();
     readonly List<long> livePingHistory = new();
     List<LanDevice> lastLanDevices = new();
     List<string> lastFindings = new();
@@ -39,7 +40,9 @@ public partial class MainWindow : Window
             Scan();
             Profiles();
             LinkInfo_Load();
+            LoadLicenseState();
             await RefreshKpiSnapshotAsync();
+            await CheckNetworkContextAsync(quiet: true);
         };
         Closing += (_, _) =>
         {
@@ -201,7 +204,163 @@ public partial class MainWindow : Window
     void ClearRooms_Click(object sender, RoutedEventArgs e)
     {
         roomMeasurements.Clear();
-        SetStatus("Đã xóa danh sách đo theo phòng.");
+        heatmapPins.Clear();
+        HeatmapOverlayImage.Source = null;
+        HeatmapPinsCanvas.Children.Clear();
+        HeatmapHintText.Visibility = Visibility.Visible;
+        SetStatus("Đã xóa bản đồ đo sóng 2D.");
+    }
+
+    void HeatmapLoadFloorplan_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var dlg = new OpenFileDialog { Filter = "Ảnh sơ đồ mặt bằng (*.png;*.jpg;*.jpeg)|*.png;*.jpg;*.jpeg", Title = "Chọn ảnh sơ đồ mặt bằng nhà / văn phòng" };
+            if (dlg.ShowDialog() != true) return;
+            var img = new BitmapImage(new Uri(dlg.FileName));
+            FloorplanImage.Source = img;
+            HeatmapHintText.Visibility = Visibility.Collapsed;
+            SetStatus($"Đã nạp mặt bằng {System.IO.Path.GetFileName(dlg.FileName)} — nhấp chuột lên từng phòng để đo sóng.");
+        }
+        catch (Exception ex) { SetStatus($"Không mở được ảnh mặt bằng: {ex.Message}"); }
+    }
+
+    async void HeatmapCanvas_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        var pos = e.GetPosition(HeatmapContainer);
+        double w = Math.Max(1, HeatmapContainer.ActualWidth);
+        double h = Math.Max(1, HeatmapContainer.ActualHeight);
+        double nx = Math.Clamp(pos.X / w, 0.02, 0.98);
+        double ny = Math.Clamp(pos.Y / h, 0.02, 0.98);
+        string room = string.IsNullOrWhiteSpace(RoomNameInput.Text) ? $"Điểm #{heatmapPins.Count + 1}" : RoomNameInput.Text.Trim();
+        try
+        {
+            SetStatus($"Đang đo sóng tại \"{room}\"…");
+            var ctx = await WifiAdvisor.GetActiveWifiContextAsync();
+            if (ctx is null) { SetStatus("Chưa kết nối Wi-Fi để chấm điểm đo."); return; }
+            var lat = ctx.GatewayIp is not null ? await WifiAdvisor.MeasureGatewayLatencyAsync(ctx.GatewayIp, 3) : null;
+            int pingMs = lat?.AvgMs ?? 0;
+            double jitter = lat?.JitterMs ?? 0;
+            string rating = WifiAdvisorLogic.RateRoomQuality(ctx.SignalPercent, pingMs, jitter);
+
+            heatmapPins.Add(new HeatmapPin(room, nx, ny, ctx.SignalPercent, pingMs, ctx.Band, ctx.Channel));
+            roomMeasurements.Add(new RoomMeasurement(room, ctx.Band, ctx.Channel, ctx.SignalPercent, ctx.LinkMbps, pingMs, jitter, rating));
+            RenderHeatmap2D();
+            SetStatus($"Đã chấm điểm \"{room}\" ({ctx.SignalPercent}%, Ping {pingMs} ms) lên bản đồ nhiệt 2D.");
+        }
+        catch (Exception ex) { SetStatus($"Lỗi chấm điểm 2D: {ex.Message}"); }
+    }
+
+    void RenderHeatmap2D()
+    {
+        if (heatmapPins.Count == 0) return;
+        HeatmapHintText.Visibility = Visibility.Collapsed;
+        const int gw = 84, gh = 48;
+        byte[] pixels = new byte[gw * gh * 4];
+        for (int y = 0; y < gh; y++)
+        {
+            double ny = (double)y / (gh - 1);
+            for (int x = 0; x < gw; x++)
+            {
+                double nx = (double)x / (gw - 1);
+                double sig = WifiCommercialLogic.InterpolateSignalIdw(heatmapPins, nx, ny);
+                var (a, r, g, b) = WifiCommercialLogic.SignalToHeatmapRgba(sig);
+                int idx = (y * gw + x) * 4;
+                pixels[idx] = b; pixels[idx + 1] = g; pixels[idx + 2] = r; pixels[idx + 3] = a; // BGRA32
+            }
+        }
+        var wb = new WriteableBitmap(gw, gh, 96, 96, PixelFormats.Bgra32, null);
+        wb.WritePixels(new Int32Rect(0, 0, gw, gh), pixels, gw * 4, 0);
+        HeatmapOverlayImage.Source = wb;
+
+        HeatmapPinsCanvas.Children.Clear();
+        double cw = HeatmapContainer.ActualWidth > 20 ? HeatmapContainer.ActualWidth : 340;
+        double ch = HeatmapContainer.ActualHeight > 20 ? HeatmapContainer.ActualHeight : 165;
+        foreach (var p in heatmapPins)
+        {
+            var badge = new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(220, 6, 20, 42)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(56, 189, 248)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(5, 2, 5, 2),
+                Child = new TextBlock { Text = $"{p.Label} {p.SignalPercent}%", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = Brushes.White }
+            };
+            Canvas.SetLeft(badge, Math.Clamp(p.NormX * cw - 34, 4, cw - 90));
+            Canvas.SetTop(badge, Math.Clamp(p.NormY * ch - 10, 4, ch - 24));
+            HeatmapPinsCanvas.Children.Add(badge);
+        }
+    }
+
+    void HeatmapExportPng_Click(object sender, RoutedEventArgs e)
+    {
+        if (heatmapPins.Count == 0) { SetStatus("Hãy chấm ít nhất 1 điểm đo trước khi xuất ảnh PNG."); return; }
+        try
+        {
+            var dlg = new SaveFileDialog { Filter = "PNG Image (*.png)|*.png", FileName = $"ICTC-WiFi-Heatmap-{DateTime.Now:yyyyMMdd-HHmm}.png", Title = "Xuất ảnh Bản đồ nhiệt Wi-Fi 2D" };
+            if (dlg.ShowDialog() != true) return;
+            int w = Math.Max(320, (int)HeatmapContainer.ActualWidth);
+            int h = Math.Max(160, (int)HeatmapContainer.ActualHeight);
+            var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(HeatmapContainer);
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(rtb));
+            using var fs = File.Create(dlg.FileName);
+            enc.Save(fs);
+            SetStatus($"Đã xuất ảnh bản đồ nhiệt 2D tới {System.IO.Path.GetFileName(dlg.FileName)}.");
+        }
+        catch (Exception ex) { SetStatus($"Không xuất được PNG: {ex.Message}"); }
+    }
+
+    async void TrustCurrentNetwork_Click(object sender, RoutedEventArgs e)
+    {
+        var ctx = await WifiAdvisor.GetActiveWifiContextAsync();
+        if (ctx is null || string.IsNullOrEmpty(ctx.ConnectedSsid)) { SetStatus("Chưa kết nối Wi-Fi để lưu mạng tin cậy."); return; }
+        string? gwMac = await WifiAdvisor.GetGatewayMacAsync(ctx.GatewayIp);
+        WifiAdvisor.SaveTrustedNetwork(new TrustedNetworkFingerprint(ctx.ConnectedSsid, gwMac, "Nhà / Cơ quan"));
+        await CheckNetworkContextAsync(quiet: false);
+    }
+
+    async void CheckContext_Click(object sender, RoutedEventArgs e) => await CheckNetworkContextAsync(quiet: false);
+
+    async Task CheckNetworkContextAsync(bool quiet)
+    {
+        try
+        {
+            var ctx = await WifiAdvisor.GetActiveWifiContextAsync();
+            string? gwMac = await WifiAdvisor.GetGatewayMacAsync(ctx?.GatewayIp);
+            var decision = WifiCommercialLogic.ClassifyNetworkContext(ctx?.ConnectedSsid, gwMac, WifiAdvisor.LoadTrustedNetworks());
+            ContextStatusText.Text = $"{decision.Title} — {decision.Advice}";
+            ContextStatusText.Foreground = new SolidColorBrush(decision.ZoneType switch
+            {
+                "Trusted" => Color.FromRgb(52, 211, 153),
+                "Suspect" => Color.FromRgb(248, 113, 113),
+                "Public" => Color.FromRgb(251, 191, 36),
+                _ => Color.FromRgb(147, 178, 212)
+            });
+            if (!quiet || decision.ZoneType == "Suspect") SetStatus(decision.Title);
+        }
+        catch { }
+    }
+
+    void LoadLicenseState()
+    {
+        string saved = WifiAdvisor.LoadSavedLicenseKey();
+        if (!string.IsNullOrEmpty(saved)) LicenseKeyInput.Text = saved;
+        var info = WifiCommercialLogic.VerifyLicenseKey(saved, WifiAdvisor.OfficialLicensePublicKeySpki);
+        LicenseStatusText.Text = info.IsValid ? $"✓ {info.Message}" : info.Message;
+        LicenseStatusText.Foreground = new SolidColorBrush(info.IsValid ? Color.FromRgb(52, 211, 153) : Color.FromRgb(56, 189, 248));
+    }
+
+    void ActivateLicense_Click(object sender, RoutedEventArgs e)
+    {
+        string key = LicenseKeyInput.Text.Trim();
+        var info = WifiCommercialLogic.VerifyLicenseKey(key, WifiAdvisor.OfficialLicensePublicKeySpki);
+        if (info.IsValid) WifiAdvisor.SaveLicenseKey(key);
+        LicenseStatusText.Text = info.IsValid ? $"✓ {info.Message}" : $"⚠ {info.Message}";
+        LicenseStatusText.Foreground = new SolidColorBrush(info.IsValid ? Color.FromRgb(52, 211, 153) : Color.FromRgb(248, 113, 113));
+        SetStatus(info.Message);
     }
 
     void ExportReport_Click(object sender, RoutedEventArgs e)

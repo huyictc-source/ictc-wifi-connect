@@ -494,6 +494,57 @@ internal static class WifiAdvisor
     private static string TrustedLanPath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ICTC-WiFi-Connect", "trusted-lan.json");
 
+    private static string TrustedNetworksPath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ICTC-WiFi-Connect", "trusted-networks.json");
+
+    private static string LicenseKeyPath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ICTC-WiFi-Connect", "license.key");
+
+    // Embedded ECDSA P-256 SubjectPublicKeyInfo (replace with your production signing public key before commercial launch)
+    internal static readonly byte[] OfficialLicensePublicKeySpki = Convert.FromBase64String(
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEq2Ry063qI3kGBkdk9Fwd8MJx5glpFQkGuKXoFEmJ5RmaSw9lPuSWH2lYuZy3kUv+126rTMb2brDSlPvLXk9HKw==");
+
+    internal static async Task<string?> GetGatewayMacAsync(string? gatewayIp)
+    {
+        if (string.IsNullOrWhiteSpace(gatewayIp)) return null;
+        string arpOut = await RunReadCommandAsync("arp", "-a", 4000);
+        return WifiAdvisorLogic.ParseArpTable(arpOut)
+            .FirstOrDefault(e => string.Equals(e.IpAddress, gatewayIp, StringComparison.Ordinal))?.MacAddress;
+    }
+
+    internal static List<TrustedNetworkFingerprint> LoadTrustedNetworks()
+    {
+        try
+        {
+            if (!File.Exists(TrustedNetworksPath)) return new List<TrustedNetworkFingerprint>();
+            return JsonSerializer.Deserialize<List<TrustedNetworkFingerprint>>(File.ReadAllText(TrustedNetworksPath)) ?? new();
+        }
+        catch { return new List<TrustedNetworkFingerprint>(); }
+    }
+
+    internal static void SaveTrustedNetwork(TrustedNetworkFingerprint entry)
+    {
+        string? dir = Path.GetDirectoryName(TrustedNetworksPath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        var list = LoadTrustedNetworks();
+        list.RemoveAll(x => string.Equals(x.Ssid, entry.Ssid, StringComparison.Ordinal));
+        list.Add(entry);
+        File.WriteAllText(TrustedNetworksPath, JsonSerializer.Serialize(list));
+    }
+
+    internal static string LoadSavedLicenseKey()
+    {
+        try { return File.Exists(LicenseKeyPath) ? File.ReadAllText(LicenseKeyPath).Trim() : string.Empty; }
+        catch { return string.Empty; }
+    }
+
+    internal static void SaveLicenseKey(string key)
+    {
+        string? dir = Path.GetDirectoryName(LicenseKeyPath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        File.WriteAllText(LicenseKeyPath, key.Trim());
+    }
+
     internal static HashSet<string> LoadTrustedLanMacs()
     {
         try
