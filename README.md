@@ -1,6 +1,18 @@
-# ICTC WIFI CONNECT 0.2.2 Pro — phiên bản thử nghiệm
+# ICTC WIFI CONNECT 0.3.0 Pro — phiên bản thử nghiệm
 
 Ứng dụng Windows và Android cho phép nhập SSID, mật khẩu WPA2-Personal trên Windows một lần, kết nối Windows và gửi cấu hình trực tiếp đến một điện thoại đã ghép nối. Android tiếp nhận cấu hình bằng WifiNetworkSuggestion. Không có máy chủ, không yêu cầu root, không truy xuất mật khẩu đã lưu trên PC.
+
+## Có gì mới trong 0.3.0 Pro
+- **Mục mới "Tối ưu & Bảo mật" trên Windows** (thanh bên trái 4 mục):
+  - **Chẩn đoán Wi-Fi & nhiễu kênh (Chỉ đọc):** Quét toàn bộ trạm phát quanh đây (`netsh wlan show networks mode=bssid`), xác định băng tần 2.4/5 GHz, độ đông kênh và gợi ý kênh thoáng nhất (1/6/11 cho 2.4 GHz; 36–48/149–161 cho 5 GHz), đo 20 gói ping kèm **Jitter** tới modem để phát hiện chập chờn/Mesh backhaul yếu.
+  - **Mở trang quản trị Modem an toàn:** Tự động nhận diện Gateway (ví dụ `http://192.168.1.1` cho VNPT iGate 040H) và mở trình duyệt để người dùng tự đăng nhập — tuyệt đối không hỏi hay lưu mật khẩu modem — kèm checklist kiểm tra công suất quang PON, kênh sóng và Mesh.
+  - **Tăng tốc tối đa (có xác nhận UAC):** Tắt tiết kiệm điện card Wi-Fi (hiệu năng tối đa), bật TCP Auto-Tuning & RSS, cấu hình DNS nhanh Cloudflare `1.1.1.1` + mã hóa DoH (Windows 11) và xóa cache DNS; kèm nút khôi phục cấu hình mạng nhà (Private + DHCP).
+  - **Lá chắn bảo mật Wi-Fi công cộng:** Chấm điểm 5 tiêu chí bảo mật (mã hóa Wi-Fi, hồ sơ Public/Private, Windows Firewall Public, chia sẻ file/dò mạng, DNS bảo mật) và kích hoạt bảo vệ 1 chạm (có hộp thoại xác nhận), kèm lối tắt tới cài đặt MAC ngẫu nhiên và VPN.
+  - **Ưu tiên kết nối Wi-Fi (trong Quản lý Wi-Fi):** Hiển thị thứ tự ưu tiên `#1, #2…` của các mạng đã lưu trong Windows, cho phép **Đặt ưu tiên #1**, **Đẩy lên/xuống** (`WlanSetProfilePosition`) và **Bật/Tắt tự kết nối** cho từng mạng.
+  - **Tự động khắc phục rớt mạng (Auto-Heal):** Giám sát nền mỗi 15 giây; nếu phát hiện mất Wi-Fi hoặc treo kết nối (mất 100% gói tới modem), tự động nối lại mạng ưu tiên (hoặc mạng đã lưu sóng mạnh nhất) và làm mới DNS; kèm nút **Khắc phục kết nối ngay**.
+- **Nâng cấp Android 0.3.0 Pro** (vẫn không yêu cầu quyền `INTERNET`):
+  - Thẻ **Tốc độ & Chẩn đoán Wi-Fi** hiển thị thêm băng tần (2.4/5/6 GHz), kênh sóng, chuẩn Wi-Fi (Wi-Fi 4/5/6/7) và cảnh báo sóng yếu / nên chuyển 5 GHz.
+  - Thẻ **Bảo mật Wi-Fi công cộng** kiểm tra chuẩn mã hóa Wi-Fi (cảnh báo mạng Mở/WEP), DNS riêng tư (Private DNS/DoT) và VPN, kèm nút mở nhanh cài đặt hệ thống.
 
 ## Có gì trong 0.2.2 Pro
 - Giao diện phương án A: Windows đổi tab ngang thành **thanh bên trái ba mục**, thêm viên nhãn trạng thái Wi-Fi ở đầu cửa sổ; Android giữ bố cục thẻ sáng, bo góc viền mềm và thêm viên nhãn trạng thái nhận.

@@ -8,7 +8,8 @@ namespace ICTC.WifiConnect;
 public partial class MainWindow : Window
 {
     bool busy;
-    public MainWindow() { InitializeComponent(); Loaded += async (_,_)=>{ await RefreshAsync(); Scan(); Profiles(); LinkInfo_Load(); }; }
+    readonly WifiAutoHealer autoHealer = new();
+    public MainWindow() { InitializeComponent(); Loaded += async (_,_)=>{ await RefreshAsync(); Scan(); Profiles(); LinkInfo_Load(); }; Closing += (_,_)=>{ autoHealer.Stop(); BluetoothReceiver.Stop(); }; }
     async void Refresh_Click(object sender, RoutedEventArgs e)=>await RefreshAsync();
     async Task RefreshAsync(){
         if(busy)return;
@@ -48,6 +49,36 @@ public partial class MainWindow : Window
         try { NativeWifi.DeleteProfile(profile.Name); ManageStatus.Text=$"Đã xóa cấu hình {profile.Name}."; await Task.Delay(800); Profiles(); Scan(); }
         catch(Exception ex) when(ex is InvalidOperationException or System.ComponentModel.Win32Exception){ ManageStatus.Text=ex.Message; }
     }
+    void MoveSelectedProfile(int targetIndex){
+        if(ProfileList.SelectedItem is not WifiProfile profile){ ManageStatus.Text="Hãy chọn một cấu hình để đổi thứ tự ưu tiên."; return; }
+        try {
+            var current=NativeWifi.Profiles();
+            int clamped=WifiAdvisorLogic.ClampProfilePosition(targetIndex,current.Count);
+            NativeWifi.SetProfilePosition(profile.Name,(uint)clamped);
+            Profiles();
+            if(ProfileList.ItemsSource is List<WifiProfile> updated){
+                var moved=updated.FirstOrDefault(p=>p.Name==profile.Name);
+                if(moved is not null) ProfileList.SelectedItem=moved;
+            }
+            ManageStatus.Text=$"Đã chuyển \"{profile.Name}\" sang vị trí ưu tiên #{clamped+1}.";
+        } catch(Exception ex) when(ex is InvalidOperationException or System.ComponentModel.Win32Exception){ ManageStatus.Text=ex.Message; }
+    }
+    void ProfileTop_Click(object sender,RoutedEventArgs e)=>MoveSelectedProfile(0);
+    void ProfileUp_Click(object sender,RoutedEventArgs e){
+        if(ProfileList.SelectedItem is not WifiProfile profile){ ManageStatus.Text="Hãy chọn một cấu hình để đẩy lên."; return; }
+        MoveSelectedProfile(profile.Priority-2);
+    }
+    void ProfileDown_Click(object sender,RoutedEventArgs e){
+        if(ProfileList.SelectedItem is not WifiProfile profile){ ManageStatus.Text="Hãy chọn một cấu hình để đẩy xuống."; return; }
+        MoveSelectedProfile(profile.Priority);
+    }
+    async void ProfileAutoOn_Click(object sender,RoutedEventArgs e)=>await SetSelectedAutoConnectAsync(true);
+    async void ProfileAutoOff_Click(object sender,RoutedEventArgs e)=>await SetSelectedAutoConnectAsync(false);
+    async Task SetSelectedAutoConnectAsync(bool enabled){
+        if(ProfileList.SelectedItem is not WifiProfile profile){ ManageStatus.Text="Hãy chọn một cấu hình Wi-Fi."; return; }
+        var (_, msg)=await WifiAdvisor.SetProfileAutoConnectAsync(profile.Name,enabled);
+        ManageStatus.Text=msg;
+    }
     void Qr_Click(object sender,RoutedEventArgs e){
         string ssid=Ssid.Text, pass=Secret.Password;
         try {
@@ -83,18 +114,155 @@ public partial class MainWindow : Window
                 .FirstOrDefault(n=>n.NetworkInterfaceType==System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211&&n.OperationalStatus==System.Net.NetworkInformation.OperationalStatus.Up);
             var gateway=nic?.GetIPProperties().GatewayAddresses.FirstOrDefault()?.Address;
             if(gateway is null){ LatencyResult.Text="Không tìm thấy bộ định tuyến để đo. Kiểm tra Wi-Fi đã kết nối."; return; }
-            var samples=new List<long>(); int loss=0;
+            var samples=new List<long>();
             using var ping=new System.Net.NetworkInformation.Ping();
             for(int i=0;i<10;i++){
                 var reply=await ping.SendPingAsync(gateway,1000);
-                if(reply.Status==System.Net.NetworkInformation.IPStatus.Success) samples.Add(reply.RoundtripTime); else loss++;
+                if(reply.Status==System.Net.NetworkInformation.IPStatus.Success) samples.Add(reply.RoundtripTime);
             }
             SpeedStatus.Text=$"Đo xong tới {gateway}.";
-            if(samples.Count==0){ LatencyResult.Text="10 gói đều không phản hồi. Có thể tường lửa chặn ping trong mạng cục bộ."; return; }
-            LatencyResult.Text=$"Gửi 10 · Nhận {samples.Count} · Mất {(double)loss/10:P0} · Nhanh nhất {samples.Min()} ms · Trung bình {(int)Math.Round(samples.Average())} ms · Chậm nhất {samples.Max()} ms";
+            var stats=WifiAdvisorLogic.ComputeLatencyStats(10,samples);
+            if(stats.Received==0){ LatencyResult.Text="10 gói đều không phản hồi. Có thể tường lửa chặn ping trong mạng cục bộ."; return; }
+            LatencyResult.Text=$"Gửi {stats.Sent} · Nhận {stats.Received} · Mất {stats.LossRate:P0} · Nhanh nhất {stats.MinMs} ms · TB {stats.AvgMs} ms · Chậm nhất {stats.MaxMs} ms · Jitter {stats.JitterMs} ms ({stats.QualityLabel})";
         } catch(Exception ex) when(ex is InvalidOperationException or System.Net.NetworkInformation.PingException or System.ComponentModel.Win32Exception){ LatencyResult.Text=ex.Message; }
         catch { LatencyResult.Text="Không đo được. Kiểm tra Wi-Fi đang kết nối và thử lại."; }
         finally { LatencyButton.IsEnabled=true; }
+    }
+    void WifiSettings_Click(object sender, RoutedEventArgs e){
+        try { Process.Start(new ProcessStartInfo("ms-settings:network-wifi"){UseShellExecute=true}); }
+        catch { AdvisorStatus.Text="Mở Settings → Network & internet → Wi-Fi → Random hardware addresses thủ công."; }
+    }
+    void VpnSettings_Click(object sender, RoutedEventArgs e){
+        try { Process.Start(new ProcessStartInfo("ms-settings:network-vpn"){UseShellExecute=true}); }
+        catch { AdvisorStatus.Text="Mở Settings → Network & internet → VPN thủ công."; }
+    }
+    async void OpenRouter_Click(object sender, RoutedEventArgs e){
+        try {
+            var ctx=await WifiAdvisor.GetActiveWifiContextAsync();
+            WifiAdvisor.OpenRouterAdmin(ctx?.GatewayIp);
+            string gw=ctx?.GatewayIp ?? "192.168.1.1";
+            AdvisorStatus.Text=$"Đã mở trình duyệt tới http://{gw}. Hãy tự đăng nhập modem (ứng dụng không hỏi hay lưu mật khẩu).";
+        } catch { AdvisorStatus.Text="Không mở được trình duyệt. Hãy truy cập http://192.168.1.1 thủ công."; }
+    }
+    async void Diagnose_Click(object sender, RoutedEventArgs e){
+        if(!DiagnoseButton.IsEnabled) return;
+        try {
+            DiagnoseButton.IsEnabled=false;
+            AdvisorStatus.Text="Đang quét kênh sóng, đo Jitter (20 gói tới modem) và phân tích nhiễu…";
+            var ctx=await WifiAdvisor.GetActiveWifiContextAsync();
+            if(ctx is null){
+                DiagSummary.Text="Chưa thấy adapter Wi-Fi đang kết nối.";
+                DiagFindings.Text="Hãy bật Wi-Fi và kết nối mạng trước khi chạy chẩn đoán.";
+                AdvisorStatus.Text="Chưa kết nối Wi-Fi.";
+                return;
+            }
+            var bssids=await WifiAdvisor.ScanBssidsAsync();
+            var chRec=ctx.Channel>0?WifiAdvisorLogic.RecommendChannel(bssids,ctx.Band,ctx.Channel):null;
+            var latency=ctx.GatewayIp is not null?await WifiAdvisor.MeasureGatewayLatencyAsync(ctx.GatewayIp,20):null;
+            var diag=WifiAdvisorLogic.BuildRootCauseDiagnosis(ctx.ConnectedSsid,ctx.SignalPercent,ctx.Band,ctx.Channel,ctx.LinkMbps,latency,chRec);
+
+            DiagSummary.Text=$"{diag.Headline} · {ctx.Band} (Kênh {(ctx.Channel>0?ctx.Channel.ToString():"?")}) · Sóng {ctx.SignalPercent}% · Tốc độ {ctx.LinkMbps} Mbps · Gateway {ctx.GatewayIp ?? "—"}";
+            DiagFindings.Text=string.Join("\n",diag.Findings.Select(f=>"• "+f));
+            RouterChecklistText.Text=string.Join("\n",diag.RouterChecklist);
+            AdvisorStatus.Text="Chẩn đoán xong (chế độ chỉ đọc — chưa thay đổi bất kỳ cấu hình nào).";
+        } catch(Exception ex){
+            AdvisorStatus.Text=$"Lỗi chẩn đoán: {ex.Message}";
+        } finally { DiagnoseButton.IsEnabled=true; }
+    }
+    async void AuditSecurity_Click(object sender, RoutedEventArgs e)=>await RunSecurityAuditAsync();
+    async Task RunSecurityAuditAsync(){
+        if(!AuditSecurityButton.IsEnabled) return;
+        try {
+            AuditSecurityButton.IsEnabled=false;
+            AdvisorStatus.Text="Đang kiểm tra bảo mật kết nối Wi-Fi hiện tại…";
+            var ctx=await WifiAdvisor.GetActiveWifiContextAsync();
+            var report=await WifiAdvisor.AuditPublicWifiSecurityAsync(ctx);
+            SecurityScoreText.Text=report.Summary;
+            SecurityDetailsText.Text=string.Join("\n",report.Items.Select(i=>$"{(i.Passed?"[Đạt]":"[Cần bật]")} {i.Name}: {i.Detail}"));
+            AdvisorStatus.Text="Đã hoàn tất kiểm tra bảo mật (chỉ đọc).";
+        } catch(Exception ex){
+            AdvisorStatus.Text=$"Không kiểm tra được bảo mật: {ex.Message}";
+        } finally { AuditSecurityButton.IsEnabled=true; }
+    }
+    async void Boost_Click(object sender, RoutedEventArgs e){
+        if(!BoostButton.IsEnabled) return;
+        var ctx=await WifiAdvisor.GetActiveWifiContextAsync();
+        if(ctx is null){ AdvisorStatus.Text="Chưa thấy Wi-Fi đang kết nối để tối ưu."; return; }
+        bool useDns=BoostUseDns.IsChecked==true;
+        string confirm="Ứng dụng sẽ áp dụng tối ưu tốc độ trên máy tính (cần xác nhận quyền quản trị UAC):\n"
+            +"• Tắt chế độ tiết kiệm điện card Wi-Fi (hiệu năng tối đa)\n"
+            +"• Bật TCP Auto-Tuning (normal) & Receive-Side Scaling (RSS)\n"
+            +(useDns?"• Đặt DNS Cloudflare 1.1.1.1 / 1.0.0.1 + mã hóa DoH (Windows 11)\n":"")
+            +"• Xóa bộ nhớ đệm DNS (flushdns)\n\nBạn có đồng ý thực hiện không?";
+        if(MessageBox.Show(confirm,"Xác nhận tối ưu tốc độ Wi-Fi",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes) return;
+        try {
+            BoostButton.IsEnabled=false;
+            AdvisorStatus.Text="Đang áp dụng tối ưu tốc độ Wi-Fi…";
+            var (_, msg)=await WifiAdvisor.ApplySpeedBoostAsync(ctx.InterfaceAlias,useDns);
+            AdvisorStatus.Text=msg;
+            LinkInfo_Load();
+        } finally { BoostButton.IsEnabled=true; }
+    }
+    async void Shield_Click(object sender, RoutedEventArgs e){
+        if(!ShieldButton.IsEnabled) return;
+        var ctx=await WifiAdvisor.GetActiveWifiContextAsync();
+        if(ctx is null){ AdvisorStatus.Text="Chưa thấy Wi-Fi đang kết nối để bật lá chắn."; return; }
+        string confirm="Bật Lá chắn Wi-Fi công cộng cho kết nối hiện tại (cần xác nhận quyền quản trị UAC):\n"
+            +"• Chuyển hồ sơ mạng sang Public (ẩn máy tính khỏi mạng công cộng)\n"
+            +"• Bật Windows Firewall (Public) và chặn kết nối đến không được phép\n"
+            +"• Tắt File and Printer Sharing & Network Discovery trên mạng Public\n"
+            +"• Bật DNS Cloudflare 1.1.1.1 + DoH chống nghe lén/giả mạo DNS\n\nBạn có đồng ý thực hiện không?";
+        if(MessageBox.Show(confirm,"Xác nhận bật Lá chắn Wi-Fi công cộng",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes) return;
+        try {
+            ShieldButton.IsEnabled=false;
+            AdvisorStatus.Text="Đang bật Lá chắn Wi-Fi công cộng…";
+            var (ok, msg)=await WifiAdvisor.EnablePublicWifiShieldAsync(ctx.InterfaceAlias);
+            AdvisorStatus.Text=msg;
+            if(ok) await RunSecurityAuditAsync();
+        } finally { ShieldButton.IsEnabled=true; }
+    }
+    async void RestoreHome_Click(object sender, RoutedEventArgs e){
+        if(!RestoreHomeButton.IsEnabled) return;
+        var ctx=await WifiAdvisor.GetActiveWifiContextAsync();
+        if(ctx is null){ AdvisorStatus.Text="Chưa thấy Wi-Fi đang kết nối."; return; }
+        if(MessageBox.Show("Khôi phục kết nối hiện tại về chế độ mạng nhà (Hồ sơ Private + DNS tự động DHCP)?","Khôi phục mạng nhà",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes) return;
+        try {
+            RestoreHomeButton.IsEnabled=false;
+            AdvisorStatus.Text="Đang khôi phục chế độ mạng nhà…";
+            var (ok, msg)=await WifiAdvisor.RestoreHomeDefaultsAsync(ctx.InterfaceAlias);
+            AdvisorStatus.Text=msg;
+            if(ok) await RunSecurityAuditAsync();
+        } finally { RestoreHomeButton.IsEnabled=true; }
+    }
+    void AutoHealStart_Click(object sender, RoutedEventArgs e){
+        bool preferStrongest=AutoHealStrongest.IsChecked==true;
+        autoHealer.Start(preferStrongest, msg=>Dispatcher.Invoke(()=>{ AutoHealStatus.Text=msg; AdvisorStatus.Text=msg; }));
+        AutoHealStartButton.IsEnabled=false;
+        AutoHealStopButton.IsEnabled=true;
+        AutoHealStrongest.IsEnabled=false;
+    }
+    void AutoHealStop_Click(object sender, RoutedEventArgs e){
+        autoHealer.Stop();
+        AutoHealStartButton.IsEnabled=true;
+        AutoHealStopButton.IsEnabled=false;
+        AutoHealStrongest.IsEnabled=true;
+        AutoHealStatus.Text="Đã tắt giám sát tự động khắc phục rớt mạng.";
+        AdvisorStatus.Text="Đã dừng Auto-Heal.";
+    }
+    async void HealNow_Click(object sender, RoutedEventArgs e){
+        if(!HealNowButton.IsEnabled) return;
+        try {
+            HealNowButton.IsEnabled=false;
+            AutoHealStatus.Text="Đang kiểm tra và làm mới kết nối Wi-Fi ưu tiên…";
+            var (_, msg)=await WifiAdvisor.HealConnectionOnceAsync(AutoHealStrongest.IsChecked==true, forceReconnect: true);
+            AutoHealStatus.Text=msg;
+            AdvisorStatus.Text=msg;
+            await Task.Delay(1500);
+            Scan();
+            LinkInfo_Load();
+        } catch(Exception ex){
+            AutoHealStatus.Text=$"Không khắc phục được: {ex.Message}";
+        } finally { HealNowButton.IsEnabled=true; }
     }
     void BluetoothReceiver_Status(string message){ Dispatcher.Invoke(()=>ReceiveStatus.Text=message); }
     async void ReceiveStart_Click(object sender,RoutedEventArgs e){

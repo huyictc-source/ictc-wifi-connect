@@ -50,7 +50,7 @@
     </Border>
     <StackPanel>
      <TextBlock Text="ICTC WIFI CONNECT PRO" FontSize="26" Foreground="White" FontWeight="Bold"/>
-     <TextBlock Text="Quản lý kết nối Wi-Fi Windows · Đồng bộ và chia sẻ qua Bluetooth, mã QR." Foreground="#C4EDEE" FontSize="15" Margin="0,5,0,0"/>
+     <TextBlock Text="Quản lý Wi-Fi · Chẩn đoán &amp; tối ưu tốc độ · Bảo mật Wi-Fi công cộng · Chia sẻ Bluetooth/QR." Foreground="#C4EDEE" FontSize="15" Margin="0,5,0,0"/>
     </StackPanel>
    </DockPanel>
   </Border>
@@ -77,12 +77,25 @@
       </Border>
       <Border Style="{StaticResource Card}">
        <StackPanel>
-        <TextBlock Text="Cấu hình Wi-Fi đã lưu trong Windows" FontSize="18" FontWeight="Bold" Margin="0,0,0,6"/>
-        <TextBlock Text="Chỉ hiển thị tên cấu hình của người dùng hiện tại. Xóa cấu hình khi không còn dùng mạng đó." Foreground="#64788A" Margin="0,0,0,12"/>
-        <ListView x:Name="ProfileList" MinHeight="110" MaxHeight="200" FontSize="14" Margin="0,0,0,12" BorderBrush="#DCE5EC">
-         <ListView.View><GridView><GridViewColumn Header="Tên cấu hình" Width="430" DisplayMemberBinding="{Binding Name}"/></GridView></ListView.View>
+        <TextBlock Text="Cấu hình Wi-Fi đã lưu &amp; Thứ tự ưu tiên kết nối" FontSize="18" FontWeight="Bold" Margin="0,0,0,6"/>
+        <TextBlock Text="Windows tự động ưu tiên kết nối theo thứ tự từ #1 trở xuống. Chọn một mạng để đẩy lên ưu tiên số 1, đổi vị trí hoặc bật/tắt tự động kết nối." Foreground="#64788A" Margin="0,0,0,12"/>
+        <ListView x:Name="ProfileList" MinHeight="130" MaxHeight="220" FontSize="14" Margin="0,0,0,12" BorderBrush="#DCE5EC">
+         <ListView.View>
+          <GridView>
+           <GridViewColumn Header="Ưu tiên" Width="75" DisplayMemberBinding="{Binding PriorityLabel}"/>
+           <GridViewColumn Header="Tên cấu hình" Width="420" DisplayMemberBinding="{Binding Name}"/>
+          </GridView>
+         </ListView.View>
         </ListView>
-        <WrapPanel><Button Content="Làm mới cấu hình" Click="Profiles_Click"/><Button Content="Xóa cấu hình đã chọn" Click="Forget_Click"/></WrapPanel>
+        <WrapPanel>
+         <Button Content="Đặt ưu tiên #1" Click="ProfileTop_Click" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8"/>
+         <Button Content="Đẩy lên" Click="ProfileUp_Click" Margin="0,0,8,8"/>
+         <Button Content="Đẩy xuống" Click="ProfileDown_Click" Margin="0,0,8,8"/>
+         <Button Content="Bật tự kết nối" Click="ProfileAutoOn_Click" Margin="0,0,8,8"/>
+         <Button Content="Tắt tự kết nối" Click="ProfileAutoOff_Click" Margin="0,0,8,8"/>
+         <Button Content="Làm mới cấu hình" Click="Profiles_Click" Margin="0,0,8,8"/>
+         <Button Content="Xóa cấu hình đã chọn" Click="Forget_Click" Margin="0,0,8,8"/>
+        </WrapPanel>
        </StackPanel>
       </Border>
       <Border Style="{StaticResource StatusCard}">
@@ -163,7 +176,75 @@
      </StackPanel>
     </ScrollViewer>
    </TabItem>
+   <TabItem Header="Tối ưu &amp; Bảo mật">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+     <StackPanel Margin="0,2,4,6">
+      <Border Style="{StaticResource Card}">
+       <StackPanel>
+        <TextBlock Text="Chẩn đoán Wi-Fi &amp; nhiễu kênh (Chỉ đọc)" FontSize="18" FontWeight="Bold" Margin="0,0,0,6"/>
+        <TextBlock Text="Phân tích băng tần 2.4/5 GHz, kênh sóng hàng xóm gây nhiễu, Jitter/mất gói tới modem và gợi ý kênh tối ưu. Không tự ý thay đổi cấu hình khi bạn chưa đồng ý." Foreground="#64788A" Margin="0,0,0,12"/>
+        <WrapPanel Margin="0,0,0,10">
+         <Button x:Name="DiagnoseButton" Content="Chẩn đoán toàn diện" Click="Diagnose_Click" Style="{StaticResource PrimaryButton}"/>
+         <Button x:Name="OpenRouterButton" Content="Mở trang Modem (tự đăng nhập)" Click="OpenRouter_Click"/>
+        </WrapPanel>
+        <TextBlock x:Name="DiagSummary" Text="Bấm Chẩn đoán toàn diện để quét kênh, đo Jitter và tìm nguyên nhân chập chờn." FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite"/>
+        <TextBlock x:Name="DiagFindings" Text="" Foreground="#31485C" Margin="0,0,0,10"/>
+        <Border Background="#F4F8FB" CornerRadius="10" Padding="14" Margin="0,0,0,4">
+         <StackPanel>
+          <TextBlock Text="Gợi ý kiểm tra trong trang quản trị Modem / Mesh (VNPT iGate…)" FontWeight="Bold" FontSize="13" Margin="0,0,0,6"/>
+          <TextBlock x:Name="RouterChecklistText" Text="Ứng dụng chỉ mở sẵn trình duyệt tới địa chỉ modem (ví dụ 192.168.1.1) để bạn tự đăng nhập — tuyệt đối không hỏi mật khẩu modem." Foreground="#42576A" FontSize="13"/>
+         </StackPanel>
+        </Border>
+       </StackPanel>
+      </Border>
+      <Border Style="{StaticResource Card}">
+       <StackPanel>
+        <TextBlock Text="Tăng tốc Wi-Fi tối đa trên máy tính" FontSize="18" FontWeight="Bold" Margin="0,0,0,6"/>
+        <TextBlock Text="Tắt tiết kiệm điện card Wi-Fi (giảm rớt mạng), bật TCP Auto-Tuning &amp; RSS, cấu hình DNS siêu tốc Cloudflare 1.1.1.1 + mã hóa DoH và xóa cache DNS. Luôn hỏi xác nhận trước khi áp dụng." Foreground="#64788A" Margin="0,0,0,12"/>
+        <CheckBox x:Name="BoostUseDns" Content="Dùng DNS nhanh &amp; mã hóa Cloudflare 1.1.1.1 / 1.0.0.1 (khuyến nghị)" IsChecked="True" Margin="0,0,0,12"/>
+        <WrapPanel>
+         <Button x:Name="BoostButton" Content="Áp dụng tăng tốc tối đa" Click="Boost_Click" Style="{StaticResource PrimaryButton}"/>
+         <Button x:Name="RestoreHomeButton" Content="Khôi phục mạng nhà (DHCP/Private)" Click="RestoreHome_Click"/>
+        </WrapPanel>
+       </StackPanel>
+      </Border>
+      <Border Style="{StaticResource Card}">
+       <StackPanel>
+        <TextBlock Text="Lá chắn bảo mật Wi-Fi công cộng" FontSize="18" FontWeight="Bold" Margin="0,0,0,6"/>
+        <TextBlock Text="Kiểm tra và bảo vệ máy tính khi dùng Wi-Fi quán cafe, sân bay, khách sạn: chuyển hồ sơ mạng sang Public, bật tường lửa chặn kết nối đến, tắt chia sẻ file/dò mạng và bật DNS mã hóa DoH." Foreground="#64788A" Margin="0,0,0,12"/>
+        <TextBlock x:Name="SecurityScoreText" Text="Bấm Kiểm tra bảo mật để đánh giá kết nối hiện tại." FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite"/>
+        <TextBlock x:Name="SecurityDetailsText" Text="" Foreground="#31485C" Margin="0,0,0,12"/>
+        <WrapPanel>
+         <Button x:Name="AuditSecurityButton" Content="Kiểm tra bảo mật" Click="AuditSecurity_Click"/>
+         <Button x:Name="ShieldButton" Content="Bật lá chắn Wi-Fi công cộng" Click="Shield_Click" Style="{StaticResource PrimaryButton}"/>
+         <Button Content="MAC ngẫu nhiên" Click="WifiSettings_Click"/>
+         <Button Content="Cài đặt VPN" Click="VpnSettings_Click"/>
+        </WrapPanel>
+       </StackPanel>
+      </Border>
+      <Border Style="{StaticResource Card}">
+       <StackPanel>
+        <TextBlock Text="Tự động khắc phục rớt mạng (Auto-Heal)" FontSize="18" FontWeight="Bold" Margin="0,0,0,6"/>
+        <TextBlock Text="Theo dõi kết nối mỗi 15 giây. Nếu phát hiện mất sóng hoặc treo kết nối (mất 100% gói tới modem), ứng dụng tự động nối lại mạng ưu tiên đã lưu và làm mới DNS." Foreground="#64788A" Margin="0,0,0,12"/>
+        <CheckBox x:Name="AutoHealStrongest" Content="Khi tự nối lại, ưu tiên mạng đã lưu có sóng mạnh nhất (bỏ tick để theo đúng thứ tự #1, #2…)" Margin="0,0,0,12"/>
+        <WrapPanel Margin="0,0,0,10">
+         <Button x:Name="AutoHealStartButton" Content="Bật tự khắc phục nền" Click="AutoHealStart_Click" Style="{StaticResource PrimaryButton}" Margin="0,0,8,8"/>
+         <Button x:Name="AutoHealStopButton" Content="Tắt tự khắc phục" Click="AutoHealStop_Click" IsEnabled="False" Margin="0,0,8,8"/>
+         <Button x:Name="HealNowButton" Content="Khắc phục kết nối ngay" Click="HealNow_Click" Margin="0,0,8,8"/>
+        </WrapPanel>
+        <TextBlock x:Name="AutoHealStatus" Text="Chưa bật giám sát tự khắc phục rớt mạng." Foreground="#31485C" AutomationProperties.LiveSetting="Polite"/>
+       </StackPanel>
+      </Border>
+      <Border Style="{StaticResource StatusCard}">
+       <StackPanel>
+        <TextBlock Text="Trạng thái tối ưu &amp; bảo mật" FontWeight="Bold" Margin="0,0,0,5"/>
+        <TextBlock x:Name="AdvisorStatus" Text="Sẵn sàng chẩn đoán và bảo vệ kết nối Wi-Fi." AutomationProperties.LiveSetting="Polite"/>
+       </StackPanel>
+      </Border>
+     </StackPanel>
+    </ScrollViewer>
+   </TabItem>
   </TabControl>
-  <Border Grid.Row="2" Background="White" Padding="26,12"><TextBlock Text="Kết nối cục bộ qua Bluetooth · Không gửi dữ liệu lên máy chủ · 0.2.2 Pro" Foreground="#6B7C8B" FontSize="12"/></Border>
+  <Border Grid.Row="2" Background="White" Padding="26,12"><TextBlock Text="Kết nối cục bộ qua Bluetooth · Chẩn đoán &amp; bảo mật Wi-Fi · 0.3.0 Pro" Foreground="#6B7C8B" FontSize="12"/></Border>
  </Grid>
 </Window>

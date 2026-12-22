@@ -1,0 +1,400 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace ICTC.WifiConnect;
+
+internal sealed record ActiveWifiContext(
+    string InterfaceAlias,
+    string Description,
+    long LinkMbps,
+    string? GatewayIp,
+    string? ConnectedSsid,
+    int SignalPercent,
+    string Security,
+    int Channel,
+    string Band,
+    string RadioType,
+    List<string> DnsServers);
+
+internal static class WifiAdvisor
+{
+    private static readonly Regex NetshChannelRx = new(@"(?:Channel|Kênh)\s*:\s*(\d{1,3})\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex NetshRadioRx = new(@":\s*(802\.11[a-zA-Z0-9/]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    internal static async Task<string> RunReadCommandAsync(string fileName, string arguments, int timeoutMs = 8000)
+    {
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = fileName,
+                Arguments = arguments,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
+            }
+        };
+        process.Start();
+        var stdoutTask = process.StandardOutput.ReadToEndAsync();
+        using var cts = new CancellationTokenSource(timeoutMs);
+        try { await process.WaitForExitAsync(cts.Token); }
+        catch (OperationCanceledException)
+        {
+            try { process.Kill(true); } catch { }
+            return string.Empty;
+        }
+        return await stdoutTask;
+    }
+
+    internal static async Task<ActiveWifiContext?> GetActiveWifiContextAsync()
+    {
+        var nic = NetworkInterface.GetAllNetworkInterfaces()
+            .FirstOrDefault(n => n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211
+                && n.OperationalStatus == OperationalStatus.Up);
+        if (nic is null) return null;
+
+        var ipProps = nic.GetIPProperties();
+        string? gateway = ipProps.GatewayAddresses
+            .Select(g => g.Address)
+            .FirstOrDefault(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)?.ToString()
+            ?? ipProps.GatewayAddresses.FirstOrDefault()?.Address.ToString();
+
+        var dnsList = ipProps.DnsAddresses.Select(d => d.ToString()).Distinct().ToList();
+
+        string? ssid = null;
+        int signal = 0;
+        string security = "Không rõ";
+        try
+        {
+            var connected = NativeWifi.Scan().FirstOrDefault(x => x.State == "Đang kết nối");
+            if (connected is not null)
+            {
+                ssid = connected.Ssid;
+                signal = connected.SignalValue;
+                security = connected.Security;
+            }
+        }
+        catch { }
+
+        int channel = 0;
+        string radio = "802.11";
+        try
+        {
+            string ifaceOut = await RunReadCommandAsync("netsh", "wlan show interfaces");
+            var chMatch = NetshChannelRx.Match(ifaceOut);
+            if (chMatch.Success && int.TryParse(chMatch.Groups[1].Value, out int chVal)) channel = chVal;
+            var rMatch = NetshRadioRx.Match(ifaceOut);
+            if (rMatch.Success) radio = rMatch.Groups[1].Value.Trim();
+        }
+        catch { }
+
+        return new ActiveWifiContext(
+            nic.Name,
+            nic.Description,
+            nic.Speed / 1_000_000,
+            gateway,
+            ssid,
+            signal,
+            security,
+            channel,
+            WifiAdvisorLogic.BandFromChannel(channel),
+            radio,
+            dnsList);
+    }
+
+    internal static async Task<List<BssidChannelInfo>> ScanBssidsAsync()
+    {
+        string output = await RunReadCommandAsync("netsh", "wlan show networks mode=bssid");
+        return WifiAdvisorLogic.ParseNetshBssids(output);
+    }
+
+    internal static async Task<LatencyStats?> MeasureGatewayLatencyAsync(string gatewayIp, int count = 20)
+    {
+        if (!IPAddress.TryParse(gatewayIp, out var ip)) return null;
+        var samples = new List<long>(count);
+        using var ping = new Ping();
+        for (int i = 0; i < count; i++)
+        {
+            var reply = await ping.SendPingAsync(ip, 1000);
+            if (reply.Status == IPStatus.Success) samples.Add(reply.RoundtripTime);
+        }
+        return WifiAdvisorLogic.ComputeLatencyStats(count, samples);
+    }
+
+    internal static async Task<SecurityAuditReport> AuditPublicWifiSecurityAsync(ActiveWifiContext? ctx)
+    {
+        string? category = null;
+        bool? publicFwOn = null;
+        bool? fileSharingBlocked = null;
+
+        if (ctx is not null && WifiAdvisorLogic.IsSafeInterfaceAlias(ctx.InterfaceAlias))
+        {
+            string ps = $"(Get-NetConnectionProfile -InterfaceAlias '{ctx.InterfaceAlias}' -ErrorAction SilentlyContinue).NetworkCategory";
+            string catOut = await RunReadCommandAsync("powershell", $"-NoProfile -NonInteractive -Command \"{ps}\"");
+            category = catOut.Trim();
+            if (string.IsNullOrEmpty(category)) category = null;
+        }
+
+        string fwOut = await RunReadCommandAsync("powershell",
+            "-NoProfile -NonInteractive -Command \"(Get-NetFirewallProfile -Profile Public -ErrorAction SilentlyContinue).Enabled\"");
+        if (bool.TryParse(fwOut.Trim(), out bool fwEnabled)) publicFwOn = fwEnabled;
+
+        string shareOut = await RunReadCommandAsync("powershell",
+            "-NoProfile -NonInteractive -Command \"@(Get-NetFirewallRule -DisplayGroup 'File and Printer Sharing','Network Discovery' -ErrorAction SilentlyContinue | Where-Object { $_.Enabled -eq 'True' -and ($_.Profile -match 'Public|Any') }).Count\"");
+        if (int.TryParse(shareOut.Trim(), out int openRules)) fileSharingBlocked = openRules == 0;
+
+        bool secureDns = ctx is not null && WifiAdvisorLogic.IsKnownSecureDns(ctx.DnsServers);
+
+        return WifiAdvisorLogic.EvaluateSecurity(
+            ctx is not null && !string.IsNullOrEmpty(ctx.ConnectedSsid),
+            ctx?.Security,
+            category,
+            publicFwOn,
+            fileSharingBlocked,
+            secureDns);
+    }
+
+    internal static async Task<(bool Ok, string Message)> RunElevatedScriptAsync(string scriptBody)
+    {
+        string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(scriptBody));
+        try
+        {
+            using var proc = Process.Start(new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = $"-NoProfile -ExecutionPolicy Bypass -EncodedCommand {encoded}",
+                UseShellExecute = true,
+                Verb = "runas",
+                WindowStyle = ProcessWindowStyle.Hidden
+            });
+            if (proc is null) return (false, "Không thể khởi chạy tiến trình cấu hình hệ thống.");
+            await proc.WaitForExitAsync();
+            return proc.ExitCode == 0
+                ? (true, "Đã áp dụng thành công.")
+                : (false, $"Tác vụ kết thúc với mã lỗi {proc.ExitCode}.");
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            return (false, "Bạn đã hủy hộp thoại xác nhận quyền quản trị (UAC). Không có thay đổi nào được áp dụng.");
+        }
+        catch (Exception ex)
+        {
+            return (false, $"Không áp dụng được thay đổi: {ex.Message}");
+        }
+    }
+
+    internal static async Task<(bool Ok, string Message)> ApplySpeedBoostAsync(string interfaceAlias, bool useCloudflareDns)
+    {
+        if (!WifiAdvisorLogic.IsSafeInterfaceAlias(interfaceAlias))
+            return (false, "Tên card mạng Wi-Fi không hợp lệ.");
+
+        var sb = new StringBuilder();
+        sb.AppendLine("$ErrorActionPreference = 'SilentlyContinue'");
+        // 1. Set Wi-Fi adapter power saving to Maximum Performance (AC & DC)
+        sb.AppendLine("powercfg /setacvalueindex SCHEME_CURRENT 19cbb8fa-5279-450e-9fac-8a3d5fedd0c1 12bbebe6-58d6-4636-95bb-3217ef867c1a 0");
+        sb.AppendLine("powercfg /setdcvalueindex SCHEME_CURRENT 19cbb8fa-5279-450e-9fac-8a3d5fedd0c1 12bbebe6-58d6-4636-95bb-3217ef867c1a 0");
+        sb.AppendLine("powercfg /setactive SCHEME_CURRENT");
+        // 2. Ensure TCP Auto-Tuning is normal & RSS enabled
+        sb.AppendLine("netsh int tcp set global autotuninglevel=normal");
+        sb.AppendLine("netsh int tcp set global rss=enabled");
+        // 3. Fast DNS + DoH (Windows 11)
+        if (useCloudflareDns)
+        {
+            sb.AppendLine($"Set-DnsClientServerAddress -InterfaceAlias '{interfaceAlias}' -ServerAddresses ('1.1.1.1','1.0.0.1')");
+            sb.AppendLine("if (Get-Command Add-DnsClientDohServerAddress -ErrorAction SilentlyContinue) {");
+            sb.AppendLine("  Add-DnsClientDohServerAddress -ServerAddress '1.1.1.1' -DohTemplate 'https://cloudflare-dns.com/dns-query' -AllowFallbackToUdp $true -AutoUpgrade $true");
+            sb.AppendLine("  Add-DnsClientDohServerAddress -ServerAddress '1.0.0.1' -DohTemplate 'https://cloudflare-dns.com/dns-query' -AllowFallbackToUdp $true -AutoUpgrade $true");
+            sb.AppendLine("}");
+        }
+        // 4. Flush DNS cache
+        sb.AppendLine("ipconfig /flushdns");
+        sb.AppendLine("exit 0");
+
+        var (ok, msg) = await RunElevatedScriptAsync(sb.ToString());
+        return ok
+            ? (true, "Đã tối ưu tốc độ tối đa (Hiệu năng card Wi-Fi, TCP Auto-Tuning/RSS, DNS 1.1.1.1 + DoH, xóa cache DNS).")
+            : (false, msg);
+    }
+
+    internal static async Task<(bool Ok, string Message)> EnablePublicWifiShieldAsync(string interfaceAlias)
+    {
+        if (!WifiAdvisorLogic.IsSafeInterfaceAlias(interfaceAlias))
+            return (false, "Tên card mạng Wi-Fi không hợp lệ.");
+
+        var sb = new StringBuilder();
+        sb.AppendLine("$ErrorActionPreference = 'SilentlyContinue'");
+        // 1. Switch network profile to Public
+        sb.AppendLine($"Set-NetConnectionProfile -InterfaceAlias '{interfaceAlias}' -NetworkCategory Public");
+        // 2. Enforce strict Windows Firewall on Public profile
+        sb.AppendLine("Set-NetFirewallProfile -Profile Public -Enabled True -DefaultInboundAction Block -DefaultOutboundAction Allow");
+        // 3. Disable File and Printer Sharing & Network Discovery on Public profile
+        sb.AppendLine("Get-NetFirewallRule -DisplayGroup 'File and Printer Sharing','Network Discovery' | Where-Object { $_.Profile -match 'Public|Any' } | Disable-NetFirewallRule");
+        // 4. Set encrypted Cloudflare DNS (1.1.1.1) + DoH anti-spoofing
+        sb.AppendLine($"Set-DnsClientServerAddress -InterfaceAlias '{interfaceAlias}' -ServerAddresses ('1.1.1.1','1.0.0.1')");
+        sb.AppendLine("if (Get-Command Add-DnsClientDohServerAddress -ErrorAction SilentlyContinue) {");
+        sb.AppendLine("  Add-DnsClientDohServerAddress -ServerAddress '1.1.1.1' -DohTemplate 'https://cloudflare-dns.com/dns-query' -AllowFallbackToUdp $true -AutoUpgrade $true");
+        sb.AppendLine("  Add-DnsClientDohServerAddress -ServerAddress '1.0.0.1' -DohTemplate 'https://cloudflare-dns.com/dns-query' -AllowFallbackToUdp $true -AutoUpgrade $true");
+        sb.AppendLine("}");
+        sb.AppendLine("ipconfig /flushdns");
+        sb.AppendLine("exit 0");
+
+        var (ok, msg) = await RunElevatedScriptAsync(sb.ToString());
+        return ok
+            ? (true, "Đã bật Lá chắn Wi-Fi công cộng (Hồ sơ Public, Tường lửa chặn kết nối đến, tắt chia sẻ file, DNS mã hóa 1.1.1.1).")
+            : (false, msg);
+    }
+
+    internal static async Task<(bool Ok, string Message)> RestoreHomeDefaultsAsync(string interfaceAlias)
+    {
+        if (!WifiAdvisorLogic.IsSafeInterfaceAlias(interfaceAlias))
+            return (false, "Tên card mạng Wi-Fi không hợp lệ.");
+
+        var sb = new StringBuilder();
+        sb.AppendLine("$ErrorActionPreference = 'SilentlyContinue'");
+        sb.AppendLine($"Set-NetConnectionProfile -InterfaceAlias '{interfaceAlias}' -NetworkCategory Private");
+        sb.AppendLine($"Set-DnsClientServerAddress -InterfaceAlias '{interfaceAlias}' -ResetServerAddresses");
+        sb.AppendLine("ipconfig /flushdns");
+        sb.AppendLine("exit 0");
+
+        var (ok, msg) = await RunElevatedScriptAsync(sb.ToString());
+        return ok
+            ? (true, "Đã khôi phục chế độ mạng nhà (Hồ sơ Private + DNS tự động DHCP).")
+            : (false, msg);
+    }
+
+    internal static void OpenRouterAdmin(string? gatewayIp)
+    {
+        string target = IPAddress.TryParse(gatewayIp, out var ip) && ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
+            ? $"http://{ip}"
+            : "http://192.168.1.1";
+        Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+    }
+
+    internal static async Task<(bool Ok, string Message)> SetProfileAutoConnectAsync(string profileName, bool autoConnect)
+    {
+        if (string.IsNullOrWhiteSpace(profileName) || profileName.IndexOfAny(new[] { '\r', '\n', '\0' }) >= 0)
+            return (false, "Tên cấu hình Wi-Fi không hợp lệ.");
+
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = "netsh",
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
+            }
+        };
+        process.StartInfo.ArgumentList.Add("wlan");
+        process.StartInfo.ArgumentList.Add("set");
+        process.StartInfo.ArgumentList.Add("profileparameter");
+        process.StartInfo.ArgumentList.Add($"name={profileName}");
+        process.StartInfo.ArgumentList.Add($"connectionmode={(autoConnect ? "auto" : "manual")}");
+
+        process.Start();
+        using var cts = new CancellationTokenSource(6000);
+        try { await process.WaitForExitAsync(cts.Token); }
+        catch (OperationCanceledException)
+        {
+            try { process.Kill(true); } catch { }
+            return (false, "Hết thời gian cập nhật chế độ tự kết nối.");
+        }
+
+        return process.ExitCode == 0
+            ? (true, autoConnect ? $"Đã bật tự động kết nối cho \"{profileName}\"." : $"Đã tắt tự động kết nối cho \"{profileName}\" (chỉ nối thủ công).")
+            : (false, $"Không đổi được chế độ tự kết nối cho \"{profileName}\" (mã {process.ExitCode}).");
+    }
+
+    internal static async Task<(bool Healed, string Message)> HealConnectionOnceAsync(bool preferStrongest, bool forceReconnect)
+    {
+        var ctx = await GetActiveWifiContextAsync();
+        bool needHeal = forceReconnect || ctx is null || string.IsNullOrEmpty(ctx.ConnectedSsid);
+        string reason = forceReconnect ? "làm mới thủ công" : "mất kết nối Wi-Fi";
+
+        if (!needHeal && ctx is not null && !string.IsNullOrEmpty(ctx.GatewayIp))
+        {
+            var quickPing = await MeasureGatewayLatencyAsync(ctx.GatewayIp, 3);
+            if (quickPing is not null && quickPing.Received == 0)
+            {
+                needHeal = true;
+                reason = "treo kết nối (mất 100% gói tới modem)";
+            }
+        }
+
+        if (!needHeal)
+            return (false, $"[{DateTime.Now:HH:mm:ss}] Wi-Fi \"{ctx?.ConnectedSsid}\" đang ổn định (sóng {ctx?.SignalPercent ?? 0}%).");
+
+        var profiles = NativeWifi.Profiles().Select(p => p.Name).ToList();
+        var visible = NativeWifi.Scan().Select(n => (n.Ssid, n.SignalValue)).ToList();
+        var best = WifiAdvisorLogic.PickBestReconnectProfile(profiles, visible, preferStrongest);
+        if (best is null)
+            return (false, $"[{DateTime.Now:HH:mm:ss}] Phát hiện {reason}, nhưng không thấy mạng Wi-Fi đã lưu nào trong vùng phủ sóng.");
+
+        if (ctx is not null && !string.IsNullOrEmpty(ctx.ConnectedSsid))
+        {
+            try { NativeWifi.Disconnect(); } catch { }
+            await Task.Delay(1200);
+        }
+
+        NativeWifi.ConnectExistingProfile(best.ProfileName);
+        try { await RunReadCommandAsync("ipconfig", "/flushdns", 4000); } catch { }
+
+        return (true, $"[{DateTime.Now:HH:mm:ss}] Phát hiện {reason} → Đã tự nối lại \"{best.ProfileName}\" (sóng {best.SignalPercent}%) và làm mới DNS.");
+    }
+}
+
+internal sealed class WifiAutoHealer
+{
+    private CancellationTokenSource? _cts;
+    private DateTime _lastHealUtc = DateTime.MinValue;
+
+    internal bool IsRunning => _cts is not null && !_cts.IsCancellationRequested;
+
+    internal void Start(bool preferStrongest, Action<string> onStatus)
+    {
+        Stop();
+        var cts = new CancellationTokenSource();
+        _cts = cts;
+        onStatus($"[{DateTime.Now:HH:mm:ss}] Đã bật giám sát tự động khắc phục rớt mạng (kiểm tra mỗi 15 giây).");
+
+        _ = Task.Run(async () =>
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
+            try
+            {
+                while (await timer.WaitForNextTickAsync(cts.Token))
+                {
+                    if ((DateTime.UtcNow - _lastHealUtc).TotalSeconds < 45) continue;
+                    try
+                    {
+                        var (healed, msg) = await WifiAdvisor.HealConnectionOnceAsync(preferStrongest, forceReconnect: false);
+                        if (healed) _lastHealUtc = DateTime.UtcNow;
+                        onStatus(msg);
+                    }
+                    catch (Exception ex)
+                    {
+                        onStatus($"[{DateTime.Now:HH:mm:ss}] Lỗi kiểm tra Auto-Heal: {ex.Message}");
+                    }
+                }
+            }
+            catch (OperationCanceledException) { }
+        }, cts.Token);
+    }
+
+    internal void Stop()
+    {
+        if (_cts is null) return;
+        try { _cts.Cancel(); } catch { }
+        try { _cts.Dispose(); } catch { }
+        _cts = null;
+    }
+}

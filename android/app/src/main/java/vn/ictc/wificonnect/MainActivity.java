@@ -9,6 +9,12 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.ConnectivityManager;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.wifi.ScanResult;
+import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.net.wifi.WifiNetworkSuggestion;
 import android.os.*;
@@ -23,7 +29,7 @@ import java.util.*;
 public final class MainActivity extends Activity {
  private final List<BluetoothDevice> devices=new ArrayList<>();
  private final List<WifiNetworkSuggestion> currentSuggestions=new ArrayList<>();
- private Spinner picker; private TextView status,statusPill; private Button start,stop; private ListView suggestionList; private ImageView qrView; private Spinner pcPicker; private EditText inSsid,inPass; private TextView speedInfo; private android.content.SharedPreferences prefs;
+ private Spinner picker; private TextView status,statusPill; private Button start,stop; private ListView suggestionList; private ImageView qrView; private Spinner pcPicker; private EditText inSsid,inPass; private TextView speedInfo,securityInfo; private android.content.SharedPreferences prefs;
  private final android.content.SharedPreferences.OnSharedPreferenceChangeListener listener=(p,k)->runOnUiThread(this::update);
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  TextView text(String t,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(t);v.setTextSize(size);v.setTextColor(color);if(bold)v.setTypeface(null,Typeface.BOLD);return v;}
@@ -63,10 +69,16 @@ public final class MainActivity extends Activity {
   inPass.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);add(rev,inPass,12);
   Button send=button("Gửi Wi-Fi về máy tính",0xff087F83);send.setOnClickListener(v->sendReverse());add(rev,send,0);
   LinearLayout spd=card(root);
-  add(spd,text("Tốc độ Wi-Fi",18,0xff192d40,true),8);
-  add(spd,text("Tốc độ đàm phán giữa điện thoại và bộ định tuyến, cùng mức sóng hiện tại. Không đo tốc độ Internet và không gửi dữ liệu đi đâu.",14,0xff64788a,false),12);
-  speedInfo=text("Đang đọc…",15,0xff192d40,false);add(spd,speedInfo,0);
-  Button speedReload=button("Đọc lại tốc độ",0xff46687a);speedReload.setOnClickListener(v->update());add(spd,speedReload,0);
+  add(spd,text("Tốc độ & Chẩn đoán Wi-Fi",18,0xff192d40,true),8);
+  add(spd,text("Hiển thị tốc độ kết nối, băng tần (2.4/5 GHz), kênh sóng, chuẩn Wi-Fi và mức sóng hiện tại. Hoàn toàn cục bộ, không gửi dữ liệu ra ngoài.",14,0xff64788a,false),12);
+  speedInfo=text("Đang đọc…",15,0xff192d40,false);add(spd,speedInfo,10);
+  Button speedReload=button("Chẩn đoán lại Wi-Fi",0xff46687a);speedReload.setOnClickListener(v->update());add(spd,speedReload,0);
+  LinearLayout sec=card(root);
+  add(sec,text("Bảo mật Wi-Fi công cộng",18,0xff192d40,true),8);
+  add(sec,text("Kiểm tra chuẩn mã hóa Wi-Fi, DNS riêng tư (Private DNS/DoT) và VPN khi dùng Wi-Fi quán cafe, sân bay, khách sạn.",14,0xff64788a,false),12);
+  securityInfo=text("Đang kiểm tra bảo mật…",15,0xff192d40,false);add(sec,securityInfo,12);
+  Button dnsBtn=button("Mở Cài đặt Mạng & DNS riêng tư",0xff087F83);dnsBtn.setOnClickListener(v->openSettingsSafe(Settings.ACTION_WIRELESS_SETTINGS));add(sec,dnsBtn,6);
+  Button vpnBtn=button("Mở Cài đặt VPN",0xff46687a);vpnBtn.setOnClickListener(v->openSettingsSafe(Settings.ACTION_VPN_SETTINGS));add(sec,vpnBtn,0);
   LinearLayout help=card(root);
   add(help,text("Cách hoạt động",18,0xff192d40,true),8);
   add(help,text("1. Chọn máy tin cậy và bật nhận.\n2. Nhập SSID và mật khẩu trên Windows.\n3. Nếu Android yêu cầu, cho phép ứng dụng đề xuất mạng.\n4. Android sẽ quyết định thời điểm kết nối.",15,0xff42576a,false),10);
@@ -116,7 +128,32 @@ public final class MainActivity extends Activity {
   statusPill.setText(running?"Đang nhận Wi-Fi":"Chế độ nhận tắt");
   status.setText(running?message:("Chế độ nhận đã tắt. "+message));
   start.setEnabled(!running);stop.setEnabled(running);picker.setEnabled(!running);
-  loadSuggestions();renderQr();loadSpeed();
+  loadSuggestions();renderQr();loadSpeed();loadPublicSecurity();
+ }
+ void openSettingsSafe(String action){
+  try{startActivity(new Intent(action));}
+  catch(ActivityNotFoundException e){try{startActivity(new Intent(Settings.ACTION_SETTINGS));}catch(RuntimeException ignored){}}
+ }
+ static String bandFromFreq(int freq){
+  if(freq>=2400&&freq<=2500)return "2.4 GHz";
+  if(freq>=5000&&freq<=5900)return "5 GHz";
+  if(freq>=5925&&freq<=7125)return "6 GHz";
+  return "Không rõ";
+ }
+ static int channelFromFreq(int freq){
+  if(freq>=2412&&freq<=2472)return (freq-2407)/5;
+  if(freq==2484)return 14;
+  if(freq>=5170&&freq<=5825)return (freq-5000)/5;
+  if(freq>=5955&&freq<=7115)return (freq-5950)/5;
+  return 0;
+ }
+ static String wifiStandardLabel(int std){
+  if(std==ScanResult.WIFI_STANDARD_11AX)return "Wi-Fi 6";
+  if(std==ScanResult.WIFI_STANDARD_11AC)return "Wi-Fi 5";
+  if(std==ScanResult.WIFI_STANDARD_11N)return "Wi-Fi 4";
+  if(std==8)return "Wi-Fi 7";
+  if(std==ScanResult.WIFI_STANDARD_LEGACY)return "Wi-Fi cũ (a/b/g)";
+  return "802.11";
  }
  void loadSpeed(){
   if(speedInfo==null)return;
@@ -124,15 +161,72 @@ public final class MainActivity extends Activity {
   try{
    WifiManager wifi=(WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);
    if(wifi!=null){
-    android.net.wifi.WifiInfo info=wifi.getConnectionInfo();
+    WifiInfo info=wifi.getConnectionInfo();
     int speedMbps=info.getLinkSpeed();
     int rssi=info.getRssi();
-    if(rssi==0||rssi<-100){speedInfo.setText("Điện thoại chưa kết nối Wi-Fi. Mở Cài đặt Wi-Fi và kết nối trước khi đọc tốc độ.");return;}
+    if(rssi==0||rssi<-100){speedInfo.setText("Điện thoại chưa kết nối Wi-Fi. Mở Cài đặt Wi-Fi và kết nối trước khi chẩn đoán.");return;}
     String quality=rssi>=-55?"Tốt":(rssi>=-67?"Khá":(rssi>=-80?"Trung bình":"Yếu"));
-    text="Tốc độ kết nối: "+speedMbps+" Mbps · Sóng: "+rssi+" dBm ("+quality+")";
+    int freq=info.getFrequency();
+    String band=bandFromFreq(freq);
+    int ch=channelFromFreq(freq);
+    String std=wifiStandardLabel(info.getWifiStandard());
+    StringBuilder sb=new StringBuilder();
+    sb.append("Tốc độ: ").append(speedMbps).append(" Mbps · Sóng: ").append(rssi).append(" dBm (").append(quality).append(")\n");
+    sb.append("Băng tần: ").append(band).append(ch>0?" (Kênh "+ch+")":"").append(" · Chuẩn: ").append(std);
+    if(rssi<-75)sb.append("\n• Cảnh báo: Sóng yếu, dễ chập chờn — nên lại gần modem hoặc đặt cục Mesh hợp lý hơn.");
+    if("2.4 GHz".equals(band))sb.append("\n• Gợi ý tăng tốc: Đang dùng 2.4 GHz (dễ nhiễu). Nếu modem có 5 GHz, chuyển sang 5 GHz để đạt tốc độ cao hơn.");
+    text=sb.toString();
    }
   }catch(RuntimeException ignored){}
   speedInfo.setText(text);
+ }
+ void loadPublicSecurity(){
+  if(securityInfo==null)return;
+  try{
+   int passed=0;
+   StringBuilder sb=new StringBuilder();
+   boolean encOk=true;
+   String encMsg="Không xác định (Android 11)";
+   WifiManager wifi=wifi();
+   if(wifi!=null&&Build.VERSION.SDK_INT>=31){
+    WifiInfo info=wifi.getConnectionInfo();
+    if(info!=null){
+     int sec=info.getCurrentSecurityType();
+     if(sec==WifiInfo.SECURITY_TYPE_OPEN||sec==WifiInfo.SECURITY_TYPE_WEP){
+      encOk=false;
+      encMsg="CẢNH BÁO: Wi-Fi mở/WEP không mã hóa — rất nguy hiểm!";
+     } else if(sec==WifiInfo.SECURITY_TYPE_UNKNOWN){
+      encMsg="Chưa xác định loại bảo mật Wi-Fi.";
+     } else {
+      encMsg="An toàn (có mã hóa WPA2/WPA3/OWE).";
+     }
+    }
+   }
+   if(encOk)passed++;
+   sb.append(encOk?"[Đạt] ":"[Cảnh báo] ").append("Mã hóa Wi-Fi: ").append(encMsg).append("\n");
+
+   boolean privateDns=false;
+   boolean vpnActive=false;
+   ConnectivityManager cm=(ConnectivityManager)getApplicationContext().getSystemService(CONNECTIVITY_SERVICE);
+   if(cm!=null){
+    Network active=cm.getActiveNetwork();
+    if(active!=null){
+     LinkProperties lp=cm.getLinkProperties(active);
+     if(lp!=null)privateDns=lp.isPrivateDnsActive();
+     NetworkCapabilities nc=cm.getNetworkCapabilities(active);
+     if(nc!=null)vpnActive=nc.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
+    }
+   }
+   if(privateDns)passed++;
+   sb.append(privateDns?"[Đạt] ":"[Nên bật] ").append("DNS riêng tư (Private DNS): ")
+     .append(privateDns?"Đang BẬT (chống nghe lén/giả mạo DNS).":"Đang TẮT — nên đặt 1dot1dot1dot1.cloudflare-dns.com hoặc dns.google.").append("\n");
+   if(vpnActive)passed++;
+   sb.append(vpnActive?"[Đạt] ":"[Nên bật] ").append("VPN mã hóa lưu lượng: ")
+     .append(vpnActive?"Đang BẬT.":"Đang TẮT — khuyến nghị bật VPN khi dùng Wi-Fi công cộng.");
+   securityInfo.setText("Điểm an toàn Wi-Fi công cộng: "+passed+"/3\n"+sb);
+  }catch(RuntimeException e){
+   securityInfo.setText("Không đọc được trạng thái bảo mật mạng.");
+  }
  }
  String ssidOf(WifiNetworkSuggestion s){
   try{ return String.valueOf(s.getSsid()); }catch(RuntimeException e){ return "—"; }

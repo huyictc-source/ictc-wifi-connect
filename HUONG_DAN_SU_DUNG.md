@@ -1,4 +1,4 @@
-# HƯỚNG DẪN SỬ DỤNG — ICTC WIFI CONNECT 0.2.2 Pro
+# HƯỚNG DẪN SỬ DỤNG — ICTC WIFI CONNECT 0.3.0 Pro
 
 Ứng dụng gồm hai bản: **ICTC.WifiConnect.exe** chạy trên Windows 10/11 và **ICTC WiFi Connect** trên Android 11+. Ứng dụng giúp bạn kết nối và chia sẻ Wi-Fi giữa máy tính và điện thoại, không cần root, không cần máy chủ, không gửi dữ liệu lên Internet.
 
@@ -56,6 +56,24 @@ Giao diện 0.2.2: trên Windows, ba chức năng nằm trong **thanh bên trái
   - **Đo ngay**: gửi 10 gói ping tới bộ định tuyến trong nhà. Kết quả cho biết mất gói và độ trễ nhanh nhất/trung bình/chậm nhất (ms). Số nhỏ và không mất gói là Wi-Fi đang tốt.
 - Trên Android, thẻ **Tốc độ Wi-Fi** hiện tốc độ kết nối và mức sóng; bấm **Đọc lại tốc độ** để làm mới.
 - Lưu ý: hai chỉ số này đo Wi-Fi trong mạng nhà bạn. Ứng dụng không đo và không thể đo tốc độ Internet vì không gửi dữ liệu ra ngoài.
+
+## Mục "Tối ưu & Bảo mật" (mới trong 0.3.0 Pro)
+
+### 1. Chẩn đoán Wi-Fi chập chờn & Mở trang Modem
+1. Bấm **Chẩn đoán toàn diện**: ứng dụng chỉ đọc dữ liệu (không sửa cấu hình), quét nhiễu kênh 2.4/5 GHz, đo 20 gói ping + Jitter tới modem và chỉ ra nguyên nhân gốc rễ kèm kênh sóng thoáng nhất.
+2. Bấm **Mở trang Modem (tự đăng nhập)**: trình duyệt sẽ tự mở tới địa chỉ modem hiện tại (ví dụ `http://192.168.1.1` cho VNPT iGate 040H) để bạn tự đăng nhập và chỉnh theo bảng gợi ý hiển thị trong ứng dụng. Ứng dụng không bao giờ hỏi hay lưu mật khẩu modem.
+
+### 2. Tăng tốc tối đa trên Windows
+- Bấm **Áp dụng tăng tốc tối đa** và xác nhận hộp thoại (kèm xác nhận quyền quản trị UAC của Windows). Ứng dụng sẽ đặt card Wi-Fi sang hiệu năng tối đa (tránh rớt mạng do tiết kiệm điện), bật TCP Auto-Tuning & RSS, cấu hình DNS Cloudflare `1.1.1.1` + mã hóa DoH (Windows 11) và xóa cache DNS.
+- Khi cần về mặc định mạng nhà, bấm **Khôi phục mạng nhà (DHCP/Private)**.
+
+### 3. Bảo mật khi dùng Wi-Fi công cộng
+- Trên Windows: bấm **Kiểm tra bảo mật** để xem điểm an toàn (5 tiêu chí). Khi kết nối Wi-Fi quán cafe, sân bay, khách sạn, bấm **Bật lá chắn Wi-Fi công cộng** để chuyển sang hồ sơ mạng `Public`, bật tường lửa chặn kết nối đến, tắt chia sẻ file/dò mạng và bật DNS mã hóa DoH. Bạn cũng có nút mở nhanh cài đặt **MAC ngẫu nhiên** và **VPN**.
+- Trên Android: xem thẻ **Bảo mật Wi-Fi công cộng** để kiểm tra mã hóa Wi-Fi, **DNS riêng tư (Private DNS)** và **VPN**, bấm nút mở nhanh cài đặt tương ứng nếu chưa bật.
+
+### 4. Ưu tiên kết nối & Tự động khắc phục rớt mạng (Auto-Heal)
+- **Ưu tiên kết nối (mục Quản lý Wi-Fi):** Danh sách **Cấu hình Wi-Fi đã lưu** hiển thị cột **Ưu tiên (#1, #2…)**. Chọn một mạng rồi bấm **Đặt ưu tiên #1**, **Đẩy lên**, **Đẩy xuống** hoặc **Bật/Tắt tự kết nối** để Windows luôn chọn đúng mạng mong muốn trước.
+- **Tự động khắc phục rớt mạng (mục Tối ưu & Bảo mật):** Bấm **Bật tự khắc phục nền** để ứng dụng kiểm tra mỗi 15 giây; khi phát hiện rớt Wi-Fi hoặc treo kết nối tới modem, ứng dụng tự nối lại mạng ưu tiên (hoặc mạng đã lưu có sóng mạnh nhất nếu bạn tick chọn) và làm mới DNS. Có thể bấm **Khắc phục kết nối ngay** bất kỳ lúc nào.
 
 ## Quản lý mạng đã đề xuất trên Android
 

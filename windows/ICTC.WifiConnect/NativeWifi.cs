@@ -6,7 +6,7 @@ using System.Xml.Linq;
 namespace ICTC.WifiConnect;
 
 internal sealed record WifiNetwork(string Ssid, int SignalValue, string Signal, string Security, string State);
-internal sealed record WifiProfile(string Name);
+internal sealed record WifiProfile(int Priority, string Name) { public string PriorityLabel => $"#{Priority}"; }
 
 internal static class NativeWifi
 {
@@ -35,6 +35,7 @@ internal static class NativeWifi
     [DllImport("wlanapi.dll")] private static extern uint WlanGetAvailableNetworkList(IntPtr handle, ref Guid id, uint flags, IntPtr reserved, out IntPtr list);
     [DllImport("wlanapi.dll", CharSet=CharSet.Unicode)] private static extern uint WlanGetProfileList(IntPtr handle, ref Guid id, IntPtr reserved, out IntPtr list);
     [DllImport("wlanapi.dll", CharSet=CharSet.Unicode)] private static extern uint WlanDeleteProfile(IntPtr handle, ref Guid id, string name, IntPtr reserved);
+    [DllImport("wlanapi.dll", CharSet=CharSet.Unicode)] private static extern uint WlanSetProfilePosition(IntPtr handle, ref Guid id, string name, uint position, IntPtr reserved);
     [DllImport("wlanapi.dll")] private static extern uint WlanDisconnect(IntPtr handle, ref Guid id, IntPtr reserved);
     static void Check(uint code, string operation) { if (code != 0) throw new Win32Exception((int)code, operation + " (mã Windows " + code + ")."); }
     static (IntPtr Handle, Guid Adapter) OpenAdapter()
@@ -137,7 +138,7 @@ internal static class NativeWifi
                 const int stride=516; // sizeof(WLAN_PROFILE_INFO): WCHAR[256] + DWORD.
                 for (int i=0;i<count;i++) {
                     string? name=Marshal.PtrToStringUni(IntPtr.Add(list,8+i*stride));
-                    if(!string.IsNullOrEmpty(name)) result.Add(new WifiProfile(name));
+                    if(!string.IsNullOrEmpty(name)) result.Add(new WifiProfile(result.Count+1,name));
                 }
             } finally { WlanFreeMemory(list); }
             return result;
@@ -155,6 +156,22 @@ internal static class NativeWifi
         var (handle, adapter) = OpenAdapter();
         try { Check(WlanDeleteProfile(handle,ref adapter,name,IntPtr.Zero),"Không xóa được cấu hình Wi-Fi"); }
         finally { WlanCloseHandle(handle,IntPtr.Zero); }
+    }
+    internal static void SetProfilePosition(string name, uint position)
+    {
+        if(string.IsNullOrWhiteSpace(name)) throw new InvalidOperationException("Hãy chọn một cấu hình.");
+        var (handle, adapter) = OpenAdapter();
+        try { Check(WlanSetProfilePosition(handle,ref adapter,name,position,IntPtr.Zero),"Không thay đổi được thứ tự ưu tiên Wi-Fi"); }
+        finally { WlanCloseHandle(handle,IntPtr.Zero); }
+    }
+    internal static void ConnectExistingProfile(string name)
+    {
+        if(string.IsNullOrWhiteSpace(name)) throw new InvalidOperationException("Tên cấu hình không hợp lệ.");
+        var (handle, adapter) = OpenAdapter();
+        try {
+            var cp=new ConnectParameters{Mode=0,Profile=name,BssType=1};
+            Check(WlanConnect(handle,ref adapter,ref cp,IntPtr.Zero),"Không yêu cầu kết nối lại được");
+        } finally { WlanCloseHandle(handle,IntPtr.Zero); }
     }
     static string AuthName(int auth) => auth switch {
         1 => "Mở",
