@@ -11,9 +11,9 @@
     <Authors>ICTC</Authors>
     <Description>Quản lý Wi-Fi, Chẩn đoán phổ RF, Tối ưu tốc độ và Phòng thủ mạng cục bộ</Description>
     <Copyright>Copyright (c) 2026 ICTC</Copyright>
-    <Version>1.1.0</Version>
-    <AssemblyVersion>1.1.0.0</AssemblyVersion>
-    <FileVersion>1.1.0.0</FileVersion>
+    <Version>1.2.0</Version>
+    <AssemblyVersion>1.2.0.0</AssemblyVersion>
+    <FileVersion>1.2.0.0</FileVersion>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>

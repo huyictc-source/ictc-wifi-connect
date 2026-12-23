@@ -214,6 +214,45 @@ internal static class WifiAdvisor
         }
     }
 
+    internal static async Task<(bool Ok, string Message)> ApplyTaskModeAsync(string mode)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("$ErrorActionPreference = 'SilentlyContinue'");
+        sb.AppendLine("Get-NetQosPolicy -Name 'ICTC-QoS-*' | Remove-NetQosPolicy -Confirm:$false");
+
+        string label;
+        if (mode == "meeting")
+        {
+            label = "Chế độ Họp Online (Ưu tiên Zoom/Teams/Meet · QoS DSCP 46)";
+            sb.AppendLine("New-NetQosPolicy -Name 'ICTC-QoS-Zoom' -AppPathNameMatchCondition 'Zoom.exe' -DSCPAction 46 -NetworkProfile All");
+            sb.AppendLine("New-NetQosPolicy -Name 'ICTC-QoS-Teams' -AppPathNameMatchCondition 'ms-teams.exe' -DSCPAction 46 -NetworkProfile All");
+            sb.AppendLine("New-NetQosPolicy -Name 'ICTC-QoS-Chrome' -AppPathNameMatchCondition 'chrome.exe' -DSCPAction 34 -NetworkProfile All");
+            sb.AppendLine("New-NetQosPolicy -Name 'ICTC-QoS-Edge' -AppPathNameMatchCondition 'msedge.exe' -DSCPAction 34 -NetworkProfile All");
+            sb.AppendLine("powercfg /setacvalueindex SCHEME_CURRENT 19cbb8fa-5279-450e-9fac-8a3d5fedd0c1 12bbebe6-58d6-4636-95bb-3217ef867c1a 0");
+            sb.AppendLine("powercfg /setactive SCHEME_CURRENT");
+            sb.AppendLine("ipconfig /flushdns");
+        }
+        else if (mode == "gaming")
+        {
+            label = "Chế độ Gaming (Giảm Ping/Jitter · QoS DSCP 40 + TCP RSS)";
+            sb.AppendLine("New-NetQosPolicy -Name 'ICTC-QoS-UDP' -IPProtocolMatchCondition UDP -DSCPAction 40 -NetworkProfile All");
+            sb.AppendLine("powercfg /setacvalueindex SCHEME_CURRENT 19cbb8fa-5279-450e-9fac-8a3d5fedd0c1 12bbebe6-58d6-4636-95bb-3217ef867c1a 0");
+            sb.AppendLine("powercfg /setdcvalueindex SCHEME_CURRENT 19cbb8fa-5279-450e-9fac-8a3d5fedd0c1 12bbebe6-58d6-4636-95bb-3217ef867c1a 0");
+            sb.AppendLine("powercfg /setactive SCHEME_CURRENT");
+            sb.AppendLine("netsh int tcp set global autotuninglevel=normal");
+            sb.AppendLine("netsh int tcp set global rss=enabled");
+            sb.AppendLine("ipconfig /flushdns");
+        }
+        else
+        {
+            label = "Chế độ Tiêu chuẩn (Đã gỡ các luật QoS tùy chỉnh)";
+        }
+        sb.AppendLine("exit 0");
+
+        var (ok, msg) = await RunElevatedScriptAsync(sb.ToString());
+        return ok ? (true, $"Đã kích hoạt {label}.") : (false, msg);
+    }
+
     internal static async Task<(bool Ok, string Message)> ApplySpeedBoostAsync(string interfaceAlias, bool useCloudflareDns)
     {
         if (!WifiAdvisorLogic.IsSafeInterfaceAlias(interfaceAlias))

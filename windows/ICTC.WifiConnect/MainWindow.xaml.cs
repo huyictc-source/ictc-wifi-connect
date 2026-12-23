@@ -1166,6 +1166,21 @@ public partial class MainWindow : Window
         finally { AuditSecurityButton.IsEnabled = true; }
     }
 
+    async void TaskMode_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn || btn.Tag is not string mode) return;
+        string title = mode switch
+        {
+            "meeting" => "Chế độ Họp Online (Ưu tiên Zoom/Teams/Chrome/Edge · QoS DSCP 46)",
+            "gaming" => "Chế độ Gaming (Ưu tiên UDP · Giảm Ping/Jitter · QoS DSCP 40)",
+            _ => "Chế độ Tiêu chuẩn (Gỡ luật QoS tùy chỉnh về mặc định Windows)"
+        };
+        if (MessageBox.Show($"Áp dụng {title} (cần xác nhận UAC)?", "Chế độ tác vụ thông minh", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        SetStatus($"Đang áp dụng {title}…");
+        var (_, msg) = await WifiAdvisor.ApplyTaskModeAsync(mode);
+        SetStatus(msg);
+    }
+
     async void Boost_Click(object sender, RoutedEventArgs e)
     {
         if (!BoostButton.IsEnabled) return;

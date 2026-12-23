@@ -602,8 +602,14 @@
             <TextBlock Text="&#xE945;" FontFamily="Segoe MDL2 Assets" FontSize="17" Foreground="#38BDF8" VerticalAlignment="Center" Margin="0,0,8,0"/>
             <TextBlock Text="Tối ưu kết nối nhanh" Style="{StaticResource CardTitle}"/>
            </StackPanel>
-           <TextBlock Text="Một chạm để cải thiện tốc độ và độ ổn định." Style="{StaticResource SubtleText}" Margin="0,0,0,14"/>
-           <Button Content="🚀 Tối ưu ngay" Click="Boost_Click" Style="{StaticResource CtaPillButton}" Margin="0" HorizontalAlignment="Stretch"/>
+           <TextBlock Text="Một chạm để cải thiện tốc độ và độ ổn định." Style="{StaticResource SubtleText}" Margin="0,0,0,10"/>
+           <Button Content="🚀 Tối ưu ngay" Click="Boost_Click" Style="{StaticResource CtaPillButton}" Margin="0,0,0,10" HorizontalAlignment="Stretch"/>
+           <TextBlock Text="Chế độ tác vụ (QoS ưu tiên gói tin):" FontSize="11" Foreground="#93B2D4" Margin="0,0,0,5"/>
+           <UniformGrid Columns="3">
+            <Button Content="🎥 Họp" Tag="meeting" Click="TaskMode_Click" Padding="6,5" Margin="0,0,4,0" FontSize="11.5" ToolTip="Ưu tiên Zoom/Teams/Meet (DSCP 46)"/>
+            <Button Content="🎮 Game" Tag="gaming" Click="TaskMode_Click" Padding="6,5" Margin="2,0,2,0" FontSize="11.5" ToolTip="Ưu tiên gói UDP &amp; giảm Jitter (DSCP 40)"/>
+            <Button Content="⚖ Chuẩn" Tag="normal" Click="TaskMode_Click" Padding="6,5" Margin="4,0,0,0" FontSize="11.5" ToolTip="Về mặc định Windows"/>
+           </UniformGrid>
           </StackPanel>
          </Border>
 
@@ -1138,7 +1144,7 @@
       <StackPanel>
        <Border Style="{StaticResource GlassCard}">
         <StackPanel>
-         <TextBlock Text="ICTC WiFi Connect 1.1.0 PRO" FontSize="20" FontWeight="Bold" Margin="0,0,0,6"/>
+         <TextBlock Text="ICTC WiFi Connect 1.2.0 PRO" FontSize="20" FontWeight="Bold" Margin="0,0,0,6"/>
          <TextBlock Text="Bộ công cụ quản lý, chẩn đoán phổ RF, tăng tốc tối đa, bảo mật Wi-Fi công cộng và đồng bộ đa thiết bị cục bộ." Foreground="#B6CDE6" Margin="0,0,0,12"/>
          <TextBlock Text="• 100% cục bộ — không máy chủ trung gian, không gửi mật khẩu lên Internet.&#x0a;• Thuật toán RF CCI+ACI, RFC 3550 Jitter, Dual-Hop, EWMA Hysteresis Auto-Heal, Multi-Probe DNS Racing, MTU Binary Search, ARP Spoofing &amp; Evil Twin Detector, LAN OUI Radar, và Kho mã hóa AES-256-GCM (.ictcvault)." Style="{StaticResource SubtleText}"/>
         </StackPanel>
