@@ -346,6 +346,7 @@
    <Border Grid.Row="0" Background="#40040E21" BorderBrush="#1FFFFFFF" BorderThickness="0,0,0,1">
     <DockPanel>
      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+      <Button x:Name="TopbarUpdateButton" Content="↻ Cập nhật" Click="CheckUpdate_Click" WindowChrome.IsHitTestVisibleInChrome="True" Padding="10,3" Margin="0,4,8,4" FontSize="11"/>
       <Button Style="{StaticResource CaptionBtn}" Content="&#xE921;" FontFamily="Segoe MDL2 Assets" Click="Minimize_Click" ToolTip="Thu nhỏ"/>
       <Button Style="{StaticResource CaptionBtn}" Content="&#xE922;" FontFamily="Segoe MDL2 Assets" Click="Maximize_Click" ToolTip="Phóng to"/>
       <Button Style="{StaticResource CaptionBtn}" Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" Click="Close_Click" ToolTip="Đóng"/>
@@ -357,8 +358,21 @@
     </DockPanel>
    </Border>
 
-   <!-- Row 1: Hero Brand Header + Vector Laptop/Phone Glow Illustration -->
-   <Grid Grid.Row="1" Margin="18,12,18,10">
+   <!-- Row 1: Hero Brand Header + Auto-Update Banner -->
+   <StackPanel Grid.Row="1">
+    <Border x:Name="UpdateBanner" Visibility="Collapsed" Background="#164E63" BorderBrush="#22D3EE" BorderThickness="0,0,0,1" Padding="16,7">
+     <DockPanel>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+       <Button x:Name="UpdateActionButton" Content="Tải bản cập nhật" Click="UpdateAction_Click" Style="{StaticResource PrimaryButton}" Padding="12,4" Margin="0,0,6,0" FontSize="11.5"/>
+       <Button Content="✕" Click="DismissUpdateBanner_Click" Padding="7,3" Margin="0" FontSize="11"/>
+      </StackPanel>
+      <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+       <TextBlock x:Name="UpdateBannerText" Text="Có bản cập nhật mới!" FontWeight="SemiBold" Foreground="White" FontSize="12"/>
+       <ProgressBar x:Name="UpdateProgressBar" Height="4" Minimum="0" Maximum="100" Value="0" Visibility="Collapsed" Foreground="#22D3EE" Background="#0A244D" BorderThickness="0" Margin="0,4,0,0"/>
+      </StackPanel>
+     </DockPanel>
+    </Border>
+    <Grid Margin="18,12,18,10">
     <Grid.ColumnDefinitions>
      <ColumnDefinition Width="*"/>
      <ColumnDefinition Width="Auto"/>
@@ -404,7 +418,8 @@
       <TextBlock Text="&#xE8EA;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#38BDF8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
      </Border>
     </Canvas>
-   </Grid>
+    </Grid>
+   </StackPanel>
 
    <!-- Row 2: 7-Tab Main Navigation -->
    <TabControl x:Name="MainTabs" Grid.Row="2">
@@ -1123,7 +1138,7 @@
       <StackPanel>
        <Border Style="{StaticResource GlassCard}">
         <StackPanel>
-         <TextBlock Text="ICTC WiFi Connect 1.0.0 PRO" FontSize="20" FontWeight="Bold" Margin="0,0,0,6"/>
+         <TextBlock Text="ICTC WiFi Connect 1.1.0 PRO" FontSize="20" FontWeight="Bold" Margin="0,0,0,6"/>
          <TextBlock Text="Bộ công cụ quản lý, chẩn đoán phổ RF, tăng tốc tối đa, bảo mật Wi-Fi công cộng và đồng bộ đa thiết bị cục bộ." Foreground="#B6CDE6" Margin="0,0,0,12"/>
          <TextBlock Text="• 100% cục bộ — không máy chủ trung gian, không gửi mật khẩu lên Internet.&#x0a;• Thuật toán RF CCI+ACI, RFC 3550 Jitter, Dual-Hop, EWMA Hysteresis Auto-Heal, Multi-Probe DNS Racing, MTU Binary Search, ARP Spoofing &amp; Evil Twin Detector, LAN OUI Radar, và Kho mã hóa AES-256-GCM (.ictcvault)." Style="{StaticResource SubtleText}"/>
         </StackPanel>

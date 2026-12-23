@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     bool suppressSyncToggle;
     readonly WifiAutoHealer autoHealer = new();
     readonly WifiDefenseGuard defenseGuard = new();
+    readonly AppUpdater appUpdater = new();
     readonly ObservableCollection<RoomMeasurement> roomMeasurements = new();
     readonly List<HeatmapPin> heatmapPins = new();
     readonly List<long> livePingHistory = new();
@@ -48,6 +49,12 @@ public partial class MainWindow : Window
             LoadLicenseState();
             await RefreshKpiSnapshotAsync();
             await CheckNetworkContextAsync(quiet: true);
+            // Silent background update check 3.5 seconds after startup
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(3500);
+                await appUpdater.CheckForUpdatesAsync(HandleUpdateStatus, silentIfUpToDate: true);
+            });
         };
         Closing += (_, _) =>
         {
@@ -63,6 +70,80 @@ public partial class MainWindow : Window
     void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     void Maximize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    async void CheckUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        await appUpdater.CheckForUpdatesAsync(HandleUpdateStatus, silentIfUpToDate: false);
+    }
+
+    async void UpdateAction_Click(object sender, RoutedEventArgs e)
+    {
+        if (appUpdater.DownloadedInstallerPath is not null)
+        {
+            if (appUpdater.LaunchSilentInstallerAndExit())
+                Application.Current.Shutdown();
+            return;
+        }
+        await appUpdater.DownloadAndVerifyAsync(HandleUpdateStatus);
+    }
+
+    void DismissUpdateBanner_Click(object sender, RoutedEventArgs e) => UpdateBanner.Visibility = Visibility.Collapsed;
+
+    void HandleUpdateStatus(UpdateStatusEvent ev)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            if (ev.State == UpdateState.Idle) return;
+            SetStatus(ev.Message);
+            switch (ev.State)
+            {
+                case UpdateState.Checking:
+                    TopbarUpdateButton.IsEnabled = false;
+                    TopbarUpdateButton.Content = "Đang kiểm tra…";
+                    break;
+                case UpdateState.Available:
+                    TopbarUpdateButton.IsEnabled = true;
+                    TopbarUpdateButton.Content = $"Cập nhật v{ev.Manifest?.Version}";
+                    UpdateBanner.Visibility = Visibility.Visible;
+                    UpdateBannerText.Text = ev.Message;
+                    UpdateProgressBar.Visibility = Visibility.Collapsed;
+                    UpdateActionButton.IsEnabled = true;
+                    UpdateActionButton.Content = $"Tải v{ev.Manifest?.Version}";
+                    break;
+                case UpdateState.Downloading:
+                    UpdateBanner.Visibility = Visibility.Visible;
+                    UpdateBannerText.Text = ev.Message;
+                    UpdateProgressBar.Visibility = Visibility.Visible;
+                    UpdateProgressBar.Value = ev.ProgressPercent;
+                    UpdateActionButton.IsEnabled = false;
+                    UpdateActionButton.Content = $"Đang tải {ev.ProgressPercent}%";
+                    break;
+                case UpdateState.Downloaded:
+                    TopbarUpdateButton.IsEnabled = true;
+                    TopbarUpdateButton.Content = $"Cài v{ev.Manifest?.Version}";
+                    UpdateBanner.Visibility = Visibility.Visible;
+                    UpdateBannerText.Text = ev.Message;
+                    UpdateProgressBar.Visibility = Visibility.Visible;
+                    UpdateProgressBar.Value = 100;
+                    UpdateActionButton.IsEnabled = true;
+                    UpdateActionButton.Content = $"Khởi động lại & Cài v{ev.Manifest?.Version}";
+                    break;
+                case UpdateState.NotAvailable:
+                case UpdateState.Error:
+                    TopbarUpdateButton.IsEnabled = true;
+                    TopbarUpdateButton.Content = "↻ Cập nhật";
+                    if (ev.State == UpdateState.Error)
+                    {
+                        UpdateBanner.Visibility = Visibility.Visible;
+                        UpdateBannerText.Text = ev.Message;
+                        UpdateProgressBar.Visibility = Visibility.Collapsed;
+                        UpdateActionButton.IsEnabled = true;
+                        UpdateActionButton.Content = "Thử lại";
+                    }
+                    break;
+            }
+        });
+    }
 
     // Home KPI & quick navigation clicks
     void KpiSaved_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => MainTabs.SelectedIndex = 1;

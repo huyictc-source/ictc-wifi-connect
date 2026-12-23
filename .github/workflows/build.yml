@@ -1,26 +1,69 @@
-name: ICTC WiFi Connect native builds
+name: ICTC WiFi Connect native builds & Auto-Update Release
 on:
   workflow_dispatch:
   push:
     branches: [main]
 permissions:
-  contents: read
+  contents: write
 jobs:
   windows:
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - name: Protocol tests
+      - name: Read app version
+        id: meta
+        shell: pwsh
+        run: |
+          [xml]$csproj = Get-Content windows/ICTC.WifiConnect/ICTC.WifiConnect.csproj
+          $ver = $csproj.Project.PropertyGroup.Version
+          Write-Output "version=$ver" >> $env:GITHUB_OUTPUT
+          Write-Output "Detected version: $ver"
+      - name: Protocol & Engine tests
         run: dotnet run --project tests/dotnet/ProtocolTest.csproj -c Release
       - name: Publish Windows x64 self-contained
         run: dotnet publish windows/ICTC.WifiConnect/ICTC.WifiConnect.csproj -c Release -r win-x64 --self-contained true -o artifacts/windows
+      - name: Build Inno Setup Installer & Generate latest.json (SHA-512)
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          New-Item -ItemType Directory -Force -Path "artifacts/installer" | Out-Null
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc "/DAppVersion=$ver" "windows\installer\ICTC.WifiConnect.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $setupName = "ICTC-WiFi-Connect-Setup-$ver.exe"
+          $setupPath = Join-Path "artifacts\installer" $setupName
+          $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $setupPath))
+          $sha512 = [Convert]::ToBase64String([System.Security.Cryptography.SHA512]::HashData($bytes))
+          $size = (Get-Item $setupPath).Length
+          $repo = "${{ github.repository }}"
+
+          $manifest = [ordered]@{
+            version = $ver
+            fileName = $setupName
+            downloadUrl = "https://github.com/$repo/releases/download/v$ver/$setupName"
+            sha512 = $sha512
+            size = $size
+            releaseNotes = "ICTC WiFi Connect $ver PRO"
+            releaseDate = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+          }
+          $manifest | ConvertTo-Json -Depth 4 | Set-Content -Path "artifacts/installer/latest.json" -Encoding UTF8
+          Compress-Archive -Path "artifacts/windows/*" -DestinationPath "artifacts/installer/ICTC-WiFi-Connect-v$ver-Windows-Portable.zip" -Force
+          Get-Content "artifacts/installer/latest.json"
       - uses: actions/upload-artifact@v4
         with:
           name: ICTC-WiFi-Connect-Windows-x64
           path: artifacts/windows/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ICTC-WiFi-Connect-Windows-Installer
+          path: artifacts/installer/
   android:
     runs-on: ubuntu-latest
     steps:
@@ -48,3 +91,30 @@ jobs:
         with:
           name: ICTC-WiFi-Connect-Android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
+  release:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ICTC-WiFi-Connect-Windows-Installer
+          path: dist/installer
+      - uses: actions/download-artifact@v4
+        with:
+          name: ICTC-WiFi-Connect-Android-debug
+          path: dist/android
+      - name: Publish GitHub Release for Auto-Update
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VER: ${{ needs.windows.outputs.version }}
+        run: |
+          cp dist/android/app-debug.apk "dist/installer/ICTC-WiFi-Connect-v${VER}-Android.apk"
+          TAG="v${VER}"
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/installer/* --clobber --repo "${{ github.repository }}"
+          else
+            gh release create "$TAG" dist/installer/* \
+              --repo "${{ github.repository }}" \
+              --title "ICTC WiFi Connect ${VER} PRO" \
+              --notes "Bản phát hành tự động ICTC WiFi Connect ${VER} PRO (Windows Setup .exe, Portable .zip, Android .apk và latest.json phục vụ Auto-Update)."
+          fi

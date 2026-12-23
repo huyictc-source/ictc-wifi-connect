@@ -181,4 +181,13 @@ Check(linkGood.MosScore>=4.0&&linkGood.SnrDb>=35&&linkBad.MosScore<linkGood.MosS
 var rogueOui=WifiAdvisorLogic.DetectEvilTwin("Office_6G","WPA2-Personal",new[]{("Office_6G","WPA2-Personal",85)},parsed6);
 Check(rogueOui.HasThreat&&rogueOui.Title.Contains("Rogue AP"));
 Check(WifiAdvisorLogic.EscapePowerShellSingleQuote("C:\\Users\\O'Connor\\hosts")=="C:\\Users\\O''Connor\\hosts");
-Console.WriteLine($"PASS: {tests} .NET 1.0.0 PRO enterprise audit & wireless algorithm checks.");
+// 1.1.0 Pro Auto-Updater tests: SemVer, SHA-512 Base64, Manifest JSON
+Check(AppUpdaterLogic.IsNewerVersion("1.1.0","1.2.0")&&!AppUpdaterLogic.IsNewerVersion("1.1.0","1.1.0")&&!AppUpdaterLogic.IsNewerVersion("1.2.0","1.1.9"));
+byte[] samplePayload=System.Text.Encoding.UTF8.GetBytes("ICTC-Installer-Payload");
+string sha512=AppUpdaterLogic.ComputeSha512Base64(samplePayload);
+Check(AppUpdaterLogic.VerifySha512Base64(samplePayload,sha512)&&!AppUpdaterLogic.VerifySha512Base64(samplePayload,"invalid=="));
+string sampleManifest=$$"""{"version":"1.2.0","fileName":"Setup.exe","downloadUrl":"https://github.com/kuzinhy/ictc-wifi-connect/releases/download/v1.2.0/Setup.exe","sha512":"{{sha512}}","size":22}""";
+var parsedManifest=AppUpdaterLogic.ParseManifestJson(sampleManifest);
+Check(parsedManifest is not null&&parsedManifest.Version=="1.2.0");
+Check(AppUpdaterLogic.ParseManifestJson("""{"version":"1.2.0","downloadUrl":"http://insecure.example/x.exe","sha512":"abc"}""") is null);
+Console.WriteLine($"PASS: {tests} .NET 1.1.0 PRO full engine & auto-updater checks.");

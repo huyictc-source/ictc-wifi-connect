@@ -6,8 +6,8 @@ android {
   applicationId 'vn.ictc.wificonnect'
   minSdk 30
   targetSdk 35
-  versionCode 12
-  versionName '1.0.0 Pro'
+  versionCode 13
+  versionName '1.1.0 Pro'
  }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
  dependencies { implementation 'com.google.zxing:core:3.5.3' }

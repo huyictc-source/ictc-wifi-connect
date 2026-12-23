@@ -4,6 +4,9 @@ obj/
 build/
 artifacts/
 releases/
+updates/*.exe
+updates/*.zip
+updates/archive/
 local.properties
 *.jks
 *.keystore
