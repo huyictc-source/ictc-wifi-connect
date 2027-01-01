@@ -38,6 +38,7 @@ internal static class NativeWifi
     [DllImport("wlanapi.dll")] private static extern uint WlanConnect(IntPtr handle, ref Guid id, ref ConnectParameters parameters, IntPtr reserved);
     [DllImport("wlanapi.dll")] private static extern uint WlanQueryInterface(IntPtr handle, ref Guid id, int opcode, IntPtr reserved, out uint length, out IntPtr data, out int valueType);
     [DllImport("wlanapi.dll")] private static extern uint WlanGetAvailableNetworkList(IntPtr handle, ref Guid id, uint flags, IntPtr reserved, out IntPtr list);
+    [DllImport("wlanapi.dll")] private static extern uint WlanGetNetworkBssList(IntPtr handle, ref Guid id, IntPtr dot11Ssid, int dot11BssType, [MarshalAs(UnmanagedType.Bool)] bool securityEnabled, IntPtr reserved, out IntPtr bssList);
     [DllImport("wlanapi.dll", CharSet=CharSet.Unicode)] private static extern uint WlanGetProfileList(IntPtr handle, ref Guid id, IntPtr reserved, out IntPtr list);
     [DllImport("wlanapi.dll", CharSet=CharSet.Unicode)] private static extern uint WlanDeleteProfile(IntPtr handle, ref Guid id, string name, IntPtr reserved);
     [DllImport("wlanapi.dll", CharSet=CharSet.Unicode)] private static extern uint WlanSetProfilePosition(IntPtr handle, ref Guid id, string name, uint position, IntPtr reserved);
@@ -132,6 +133,71 @@ internal static class NativeWifi
             return result.OrderByDescending(x=>x.State=="Đang kết nối").ThenByDescending(x=>x.SignalValue).ToList();
         } finally { WlanCloseHandle(handle,IntPtr.Zero); }
     }
+    internal static List<BssidChannelInfo> GetBssList()
+    {
+        var (handle, adapter) = OpenAdapter();
+        try
+        {
+            // dot11_BSS_type_any = 3; reads native RSSI (dBm), center freq (kHz), and 802.11 Information Elements (Width + WPS).
+            Check(WlanGetNetworkBssList(handle, ref adapter, IntPtr.Zero, 3, false, IntPtr.Zero, out var list), "Không đọc được danh sách BSS gốc");
+            var result = new List<BssidChannelInfo>();
+            try
+            {
+                int count = Marshal.ReadInt32(list, 4);
+                const int stride = 360; // sizeof(WLAN_BSS_ENTRY) on Windows x64/x86
+                for (int i = 0; i < count; i++)
+                {
+                    IntPtr entry = IntPtr.Add(list, 8 + i * stride);
+                    int ssidLen = Marshal.ReadInt32(entry, 0);
+                    string ssid = "(Mạng ẩn)";
+                    if (ssidLen is >= 1 and <= 32)
+                    {
+                        var rawSsid = new byte[ssidLen];
+                        Marshal.Copy(IntPtr.Add(entry, 4), rawSsid, 0, ssidLen);
+                        string decoded = Encoding.UTF8.GetString(rawSsid).TrimEnd('\0');
+                        if (!string.IsNullOrWhiteSpace(decoded)) ssid = decoded;
+                    }
+
+                    var macBytes = new byte[6];
+                    Marshal.Copy(IntPtr.Add(entry, 40), macBytes, 0, 6);
+                    string bssid = string.Join(":", macBytes.Select(b => b.ToString("x2")));
+
+                    int phyType = Marshal.ReadInt32(entry, 52);
+                    int rssiDbm = Marshal.ReadInt32(entry, 56);
+                    int linkQuality = Math.Clamp(Marshal.ReadInt32(entry, 60), 0, 100);
+                    uint freqKhz = (uint)Marshal.ReadInt32(entry, 72);
+                    var (channel, band) = WifiAdvisorLogic.ChannelFromFrequencyKhz(freqKhz);
+                    if (channel <= 0) continue;
+
+                    int ieOffset = Marshal.ReadInt32(entry, 352);
+                    int ieSize = Marshal.ReadInt32(entry, 356);
+                    var ieInfo = new BeaconIeInfo(20, false);
+                    if (ieOffset >= stride && ieSize is > 0 and <= 4096)
+                    {
+                        var ieBytes = new byte[ieSize];
+                        Marshal.Copy(IntPtr.Add(entry, ieOffset), ieBytes, 0, ieSize);
+                        ieInfo = WifiAdvisorLogic.ParseBeaconInformationElements(ieBytes);
+                    }
+
+                    string radio = phyType switch
+                    {
+                        10 => "802.11ax",
+                        8 => "802.11ac",
+                        7 => "802.11n",
+                        4 => "802.11a",
+                        6 => "802.11g",
+                        _ => "802.11"
+                    };
+
+                    result.Add(new BssidChannelInfo(ssid, bssid, linkQuality, channel, radio, band, ieInfo.ChannelWidthMhz, ieInfo.WpsEnabled, rssiDbm));
+                }
+            }
+            finally { WlanFreeMemory(list); }
+            return result;
+        }
+        finally { WlanCloseHandle(handle, IntPtr.Zero); }
+    }
+
     internal static List<WifiProfile> Profiles()
     {
         var (handle, adapter) = OpenAdapter();

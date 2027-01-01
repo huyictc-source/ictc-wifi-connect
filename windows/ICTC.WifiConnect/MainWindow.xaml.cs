@@ -1095,7 +1095,9 @@ public partial class MainWindow : Window
                 return;
             }
             var bssids = await WifiAdvisor.ScanBssidsAsync();
-            var chRec = ctx.Channel > 0 ? WifiAdvisorLogic.RecommendChannel(bssids, ctx.Band, ctx.Channel, ctx.ConnectedSsid) : null;
+            var selfAp = bssids.FirstOrDefault(b => string.Equals(b.Ssid, ctx.ConnectedSsid, StringComparison.Ordinal));
+            int detectedWidth = selfAp?.ChannelWidthMhz ?? (ctx.Band == "2.4 GHz" ? 20 : 80);
+            var chRec = ctx.Channel > 0 ? WifiAdvisorLogic.RecommendChannel(bssids, ctx.Band, ctx.Channel, ctx.ConnectedSsid, detectedWidth) : null;
             var latency = ctx.GatewayIp is not null ? await WifiAdvisor.MeasureGatewayLatencyAsync(ctx.GatewayIp, 20) : null;
             LatencyStats? internetLatency = DualHopCheck.IsChecked == true ? await WifiAdvisor.MeasureGatewayLatencyAsync("1.1.1.1", 10) : null;
             var diag = WifiAdvisorLogic.BuildRootCauseDiagnosis(ctx.ConnectedSsid, ctx.SignalPercent, ctx.Band, ctx.Channel, ctx.LinkMbps, latency, chRec);
@@ -1103,11 +1105,14 @@ public partial class MainWindow : Window
             var quality = WifiAdvisorLogic.ComputeLinkQuality(ctx.SignalPercent, sameBandInterferers, ctx.Channel, ctx.Band, latency);
 
             var findings = new List<string>(diag.Findings);
-            findings.Insert(0, $"Chất lượng liên kết thực tế: MOS {quality.MosScore}/4.5 ({quality.Grade}) · RSSI {quality.RssiDbm:0} dBm · Nhiễu nền {quality.NoiseFloorDbm:0.#} dBm · SNR {quality.SnrDb:0.#} dB.");
+            string rssiLabel = selfAp?.RssiDbm is int realDbm ? $"{realDbm} dBm (BSS gốc)" : $"{quality.RssiDbm:0} dBm";
+            findings.Insert(0, $"Chất lượng liên kết: MOS {quality.MosScore}/4.5 ({quality.Grade}) · RSSI {rssiLabel} · Độ rộng {detectedWidth} MHz · SNR {quality.SnrDb:0.#} dB.");
+            if (selfAp?.WpsEnabled == true)
+                findings.Insert(1, "⚠ CẢNH BÁO WPS: Phát hiện modem/router của bạn đang BẬT WPS (802.11 IE 00-50-F2-04) — nên tắt WPS trong trang quản trị modem để chống tấn công dò mã PIN!");
             if (internetLatency is not null) findings.Add("Dual-Hop: " + WifiAdvisorLogic.AnalyzeDualHop(latency, internetLatency));
             lastFindings = findings;
 
-            DiagSummary.Text = $"MOS {quality.MosScore}/4.5 · SNR {quality.SnrDb:0.#} dB · {ctx.Band} (Ch {(ctx.Channel > 0 ? ctx.Channel.ToString() : "?")}) · {ctx.LinkMbps} Mbps";
+            DiagSummary.Text = $"MOS {quality.MosScore}/4.5 · SNR {quality.SnrDb:0.#} dB · {ctx.Band} ({detectedWidth} MHz · Ch {(ctx.Channel > 0 ? ctx.Channel.ToString() : "?")}) · {ctx.LinkMbps} Mbps";
             DiagFindings.Text = string.Join("\n", findings.Select(f => "• " + f));
             RouterChecklistText.Text = string.Join("\n", diag.RouterChecklist);
             UpdateKpiCards(ctx, latency, null, false);

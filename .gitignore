@@ -6,6 +6,8 @@ artifacts/
 releases/
 updates/*.exe
 updates/*.zip
+updates/*.apk
+updates/latest.json
 updates/archive/
 local.properties
 *.jks

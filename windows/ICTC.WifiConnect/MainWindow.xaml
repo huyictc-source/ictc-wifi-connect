@@ -1144,8 +1144,8 @@
       <StackPanel>
        <Border Style="{StaticResource GlassCard}">
         <StackPanel>
-         <TextBlock Text="ICTC WiFi Connect 1.2.0 PRO" FontSize="20" FontWeight="Bold" Margin="0,0,0,6"/>
-         <TextBlock Text="Bộ công cụ quản lý, chẩn đoán phổ RF, tăng tốc tối đa, bảo mật Wi-Fi công cộng và đồng bộ đa thiết bị cục bộ." Foreground="#B6CDE6" Margin="0,0,0,12"/>
+         <TextBlock Text="ICTC WiFi Connect 2.0.0 PRO (.NET 10 LTS)" FontSize="20" FontWeight="Bold" Margin="0,0,0,6"/>
+         <TextBlock Text="Bộ công cụ quản lý, chẩn đoán phổ RF gốc (WlanGetNetworkBssList + IE/WPS), tăng tốc tối đa, bảo mật Wi-Fi công cộng và đồng bộ đa thiết bị cục bộ." Foreground="#B6CDE6" Margin="0,0,0,12"/>
          <TextBlock Text="• 100% cục bộ — không máy chủ trung gian, không gửi mật khẩu lên Internet.&#x0a;• Thuật toán RF CCI+ACI, RFC 3550 Jitter, Dual-Hop, EWMA Hysteresis Auto-Heal, Multi-Probe DNS Racing, MTU Binary Search, ARP Spoofing &amp; Evil Twin Detector, LAN OUI Radar, và Kho mã hóa AES-256-GCM (.ictcvault)." Style="{StaticResource SubtleText}"/>
         </StackPanel>
        </Border>

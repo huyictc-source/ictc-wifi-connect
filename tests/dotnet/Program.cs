@@ -190,4 +190,15 @@ string sampleManifest=$$"""{"version":"1.2.0","fileName":"Setup.exe","downloadUr
 var parsedManifest=AppUpdaterLogic.ParseManifestJson(sampleManifest);
 Check(parsedManifest is not null&&parsedManifest.Version=="1.2.0");
 Check(AppUpdaterLogic.ParseManifestJson("""{"version":"1.2.0","downloadUrl":"http://insecure.example/x.exe","sha512":"abc"}""") is null);
-Console.WriteLine($"PASS: {tests} .NET 1.1.0 PRO full engine & auto-updater checks.");
+// 2.0.0 Pro (.NET 10 LTS) tests: Frequency kHz -> Channel/Band & 802.11 IE TLV decoder (Width + WPS)
+var f24=WifiAdvisorLogic.ChannelFromFrequencyKhz(2437000);Check(f24.Channel==6&&f24.Band=="2.4 GHz");
+var f5=WifiAdvisorLogic.ChannelFromFrequencyKhz(5180000);Check(f5.Channel==36&&f5.Band=="5 GHz");
+var f6=WifiAdvisorLogic.ChannelFromFrequencyKhz(6135000);Check(f6.Channel==37&&f6.Band=="6 GHz");
+// IE blob: HT Op (id=61,len=2,sec=1 -> 40MHz) + VHT Op (id=192,len=3,width=1 -> 80MHz) + WPS Vendor IE (id=221,len=4,00-50-F2-04)
+byte[] sampleIe=new byte[]{61,2,36,1, 192,3,1,42,0, 221,4,0x00,0x50,0xF2,0x04};
+var ie=WifiAdvisorLogic.ParseBeaconInformationElements(sampleIe);
+Check(ie.ChannelWidthMhz==80&&ie.WpsEnabled);
+byte[] cleanIe=new byte[]{192,3,2,50,0}; // 160 MHz, no WPS
+var ie160=WifiAdvisorLogic.ParseBeaconInformationElements(cleanIe);
+Check(ie160.ChannelWidthMhz==160&&!ie160.WpsEnabled);
+Console.WriteLine($"PASS: {tests} .NET 10 (2.0.0 PRO) full wireless, IE/WPS, defense & auto-updater checks.");

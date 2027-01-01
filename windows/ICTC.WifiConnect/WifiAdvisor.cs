@@ -135,6 +135,15 @@ internal static class WifiAdvisor
 
     internal static async Task<List<BssidChannelInfo>> ScanBssidsAsync()
     {
+        // Primary: Native Win32 WlanGetNetworkBssList (real RSSI dBm, Channel Width & WPS IE, locale-independent)
+        try
+        {
+            var nativeList = await Task.Run(() => NativeWifi.GetBssList());
+            if (nativeList.Count > 0) return nativeList;
+        }
+        catch { }
+
+        // Fallback: Multi-locale netsh parser
         string output = await RunReadCommandAsync("netsh", "wlan show networks mode=bssid");
         return WifiAdvisorLogic.ParseNetshBssids(output);
     }
@@ -706,6 +715,15 @@ internal static class WifiAdvisor
             try { pidMap[p.Id] = p.ProcessName; } catch { }
             finally { p.Dispose(); }
         }
+
+        // Primary: Native Win32 iphlpapi.dll GetExtendedTcpTable (zero netstat.exe process spawn, ~1ms)
+        try
+        {
+            var nativeFlows = await Task.Run(() => Services.NativeTcpTable.GetActiveTcpFlows(pidMap, filter));
+            if (nativeFlows.Count > 0) return nativeFlows;
+        }
+        catch { }
+
         string output = await RunReadCommandAsync("netstat", "-ano", 5000);
         return WifiPowerLogic.ParseNetstatOutput(output, pidMap, filter);
     }

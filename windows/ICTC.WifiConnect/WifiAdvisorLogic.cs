@@ -8,7 +8,12 @@ internal sealed record BssidChannelInfo(
     int SignalPercent,
     int Channel,
     string RadioType,
-    string Band);
+    string Band,
+    int ChannelWidthMhz = 20,
+    bool WpsEnabled = false,
+    int? RssiDbm = null);
+
+internal sealed record BeaconIeInfo(int ChannelWidthMhz, bool WpsEnabled);
 
 internal sealed record ChannelScore(int Channel, double InterferenceScore, int SameChannelCount);
 
@@ -101,6 +106,49 @@ internal static class WifiAdvisorLogic
     private static readonly Regex ChannelRegex = new(@"(?:Channel|Kênh|Canal|Kanal|チャネル|채널|频道|頻道)\s*:\s*(\d{1,3})\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex Band6Regex = new(@"\b6\s*GHz\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex FallbackTrailingIntRegex = new(@":\s*(\d{1,3})\s*$", RegexOptions.Compiled);
+
+    internal static (int Channel, string Band) ChannelFromFrequencyKhz(uint freqKhz)
+    {
+        uint mhz = freqKhz / 1000;
+        if (mhz is >= 2412 and <= 2472) return ((int)((mhz - 2407) / 5), "2.4 GHz");
+        if (mhz == 2484) return (14, "2.4 GHz");
+        if (mhz is >= 5170 and <= 5885) return ((int)((mhz - 5000) / 5), "5 GHz");
+        if (mhz is >= 5955 and <= 7115) return ((int)((mhz - 5950) / 5), "6 GHz");
+        return (0, "Khác");
+    }
+
+    internal static BeaconIeInfo ParseBeaconInformationElements(ReadOnlySpan<byte> ieBlob)
+    {
+        int width = 20;
+        bool wps = false;
+        int i = 0;
+        while (i + 2 <= ieBlob.Length)
+        {
+            byte id = ieBlob[i];
+            byte len = ieBlob[i + 1];
+            i += 2;
+            if (i + len > ieBlob.Length) break;
+            var payload = ieBlob.Slice(i, len);
+
+            // Element ID 61: HT Operation IE -> Secondary Channel Offset (bits 0-1 of byte 1)
+            if (id == 61 && len >= 2 && (payload[1] & 0x03) != 0 && width < 40)
+                width = 40;
+
+            // Element ID 192: VHT Operation IE -> Channel Width (byte 0: 1=80MHz, 2=160MHz, 3=80+80MHz)
+            if (id == 192 && len >= 1)
+            {
+                if (payload[0] == 1 && width < 80) width = 80;
+                else if (payload[0] is 2 or 3 && width < 160) width = 160;
+            }
+
+            // Element ID 221: Vendor Specific -> Microsoft/Wi-Fi Alliance WPS OUI 00-50-F2-04
+            if (id == 221 && len >= 4 && payload[0] == 0x00 && payload[1] == 0x50 && payload[2] == 0xF2 && payload[3] == 0x04)
+                wps = true;
+
+            i += len;
+        }
+        return new BeaconIeInfo(width, wps);
+    }
 
     internal static string BandFromChannel(int channel, bool is6GhzHint = false)
     {
